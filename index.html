@@ -32,11 +32,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .recdot{display:none;align-items:center;gap:6px;font-size:13px;font-weight:600;background:var(--bad);padding:4px 10px;border-radius:99px}
 .recdot.on{display:flex}
 .recdot::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:bl 1s infinite}
+.sync{font-size:12px;opacity:.8;white-space:nowrap}
 @keyframes bl{50%{opacity:.2}}
 </style>
 <header class="top">
   <button class="ib" id="back" aria-label="Back" hidden>&#8592;</button>
   <h1 id="title">LandTrail</h1>
+  <span class="sync" id="sync"></span>
   <span class="recdot" id="recdot">REC</span>
   <button class="ib" id="menuBtn" aria-label="Menu">&#8943;</button>
 </header>
@@ -63,14 +65,27 @@ h2{font-size:18px;margin:28px 0 10px;display:flex;align-items:center;justify-con
 .pname{font-size:28px;line-height:1.1;margin:4px 0 2px;letter-spacing:-.02em}
 .sub{color:var(--mute);margin:0 0 14px;font-size:14px}
 .empty{color:var(--mute);margin:4px 0;font-size:15px}
-input[type=search],input[type=text],input[type=tel],input:not([type]),select,textarea{width:100%;font-size:16px;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg)}
+input[type=search],input[type=text],input[type=tel],input[type=email],input:not([type]),select,textarea{width:100%;font-size:16px;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg)}
 textarea{resize:vertical}
 label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12px 0 4px}
 .chk{display:flex;gap:10px;align-items:center;margin:14px 0;font-size:15px}
 .chk input{width:22px;height:22px}
 </style>
 <main>
-<section class="view" id="v-home">
+<style>
+#v-auth{background:var(--top);color:#fff}
+.auth{display:flex;flex-direction:column;justify-content:center;min-height:100%;max-width:460px}
+.auth img{width:96px;height:96px;border-radius:22px;margin-bottom:18px}
+.auth h2{font-size:30px;line-height:1.1;margin:0 0 10px;display:block}
+.auth p{color:#cfe0d6;margin:0 0 18px}
+.auth .btn{width:100%;margin-top:10px}
+.auth .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.gbtn{background:#fff;color:#1f1f1f;border-color:#fff}
+.gbtn svg{width:20px;height:20px}
+</style>
+<section class="view" id="v-auth" hidden><div class="pad auth" id="authBox"></div></section>
+
+<section class="view" id="v-home" hidden>
   <div class="mapslot" id="homeMap"></div>
   <div class="pad">
     <div class="row">
@@ -152,7 +167,7 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12
 .sheet h3{margin:0 0 6px;font-size:20px}
 .sheet p{margin:6px 0;color:var(--mute);font-size:15px}
 .sheet .row{margin-top:16px}
-.sheet .big{width:100%;border-radius:12px;display:block;margin:8px 0}
+.sheet .big{width:100%;border-radius:12px;display:block;margin:8px 0;min-height:120px;background:var(--card)}
 .prev{max-width:140px;border-radius:10px;margin-top:8px;display:block}
 .toast{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:3000;background:#13201a;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:90vw;box-shadow:0 4px 18px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
@@ -168,44 +183,88 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12
 <input type="file" id="restoreIn" accept=".json,application/json" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script>
+<script src="lib/capacitor.js"></script>
+<script src="firebase-config.js"></script>
+<script type="module">
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const MAXACC=40;
+const capX=window.capacitorExports;
+const NATIVE=!!(capX&&capX.Capacitor&&capX.Capacitor.isNativePlatform&&capX.Capacitor.isNativePlatform());
+const plug=n=>NATIVE?capX.registerPlugin(n):null;
+const CFG=window.LT_FIREBASE&&window.LT_FIREBASE.apiKey?window.LT_FIREBASE:null;
+let fb=null,db=null,auth=null,me=null,team=null,booted=false;
 
-/* ---------- storage (IndexedDB, on this phone) ---------- */
+/* ---------- this phone's storage (IndexedDB) ---------- */
 const DB={db:null,
-  open(){return new Promise((res,rej)=>{const r=indexedDB.open('landtrail',1);r.onupgradeneeded=()=>{r.result.createObjectStore('plots',{keyPath:'id'});r.result.createObjectStore('kv')};r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>rej(r.error)})},
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('landtrail',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('plots'))d.createObjectStore('plots',{keyPath:'id'});if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('images')){d.createObjectStore('images',{keyPath:'id'}).createIndex('plotId','plotId')}};r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>rej(r.error)})},
   tx(store,mode,fn){return new Promise((res,rej)=>{const t=this.db.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})},
   all(){return this.tx('plots','readonly',s=>s.getAll())},
   put(p){return this.tx('plots','readwrite',s=>s.put(p))},
   del(id){return this.tx('plots','readwrite',s=>s.delete(id))},
   kvGet(k){return this.tx('kv','readonly',s=>s.get(k))},
   kvSet(k,v){return this.tx('kv','readwrite',s=>s.put(v,k))},
-  kvDel(k){return this.tx('kv','readwrite',s=>s.delete(k))}
+  kvDel(k){return this.tx('kv','readwrite',s=>s.delete(k))},
+  imgPut(im){return this.tx('images','readwrite',s=>s.put(im))},
+  imgGet(id){return this.tx('images','readonly',s=>s.get(id))},
+  imgDel(id){return this.tx('images','readwrite',s=>s.delete(id))},
+  imgsOf(pid){return this.tx('images','readonly',s=>s.index('plotId').getAll(pid))}
 };
 let plots=[];
 const find=id=>plots.find(p=>p.id===id);
+const norm=p=>{['photos','contacts','routes'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});p.routes.forEach(r=>{if(!Array.isArray(r.points))r.points=[];if(!Array.isArray(r.marks))r.marks=[]});return p};
 const newPlot=name=>({id:uid(),name:name||'Untitled plot',notes:'',lat:null,lng:null,photos:[],contacts:[],routes:[],created:Date.now(),updated:Date.now()});
-async function save(p){p.updated=Date.now();try{await DB.put(p)}catch(e){toast('Could not save: '+e.message);throw e}if(!find(p.id))plots.push(p);plots.sort((a,b)=>b.updated-a.updated)}
+const sortP=()=>plots.sort((a,b)=>(b.updated||0)-(a.updated||0));
+
+/* ---------- where plots live: this phone, or the shared team cloud ---------- */
+const imgCache=new Map();
+const LocalStore={mode:'local',
+  async start(cb){cb((await DB.all()).map(norm))},stop(){},
+  put(p){return DB.put(p)},
+  async del(p){await DB.del(p.id);for(const im of await DB.imgsOf(p.id))await DB.imgDel(im.id)},
+  putImg(im){return DB.imgPut(im)},getImg(id){return DB.imgGet(id)},delImg(id){return DB.imgDel(id)}};
+const CloudStore={mode:'cloud',unsub:null,
+  start(cb){this.unsub=fb.onSnapshot(fb.collection(db,'plots'),{includeMetadataChanges:true},s=>{
+      const l=[];s.forEach(d=>{const x=d.data();try{const p=norm(JSON.parse(x.data));p.id=d.id;l.push(p)}catch(e){}});
+      $('#sync').textContent=s.metadata.hasPendingWrites?'Saving…':s.metadata.fromCache?'Offline':'Synced';cb(l)},
+    e=>toast('Sync problem: '+(e.code||e.message),6000))},
+  stop(){if(this.unsub)this.unsub();this.unsub=null},
+  put(p){const s=JSON.stringify(p);if(s.length>950000){toast('This plot is too big to sync. Delete an old route from it.',7000);return Promise.reject(new Error('too large'))}
+    fb.setDoc(fb.doc(db,'plots',p.id),{data:s,updated:p.updated||Date.now(),by:me.email}).catch(e=>toast('Not saved to the cloud: '+(e.code||e.message),7000));return Promise.resolve()},
+  async del(p){fb.deleteDoc(fb.doc(db,'plots',p.id)).catch(e=>toast('Delete failed: '+(e.code||e.message)));
+    try{const q=await fb.getDocs(fb.query(fb.collection(db,'images'),fb.where('plotId','==',p.id)));q.forEach(d=>fb.deleteDoc(d.ref).catch(()=>{}))}catch(e){}},
+  putImg(im){imgCache.set(im.id,im);fb.setDoc(fb.doc(db,'images',im.id),{plotId:im.plotId,src:im.src,by:me.email,t:Date.now()}).catch(e=>toast('Photo not saved to the cloud: '+(e.code||e.message),7000));return Promise.resolve()},
+  async getImg(id){if(imgCache.has(id))return imgCache.get(id);const s=await fb.getDoc(fb.doc(db,'images',id));const v=s.exists()?s.data():null;if(v)imgCache.set(id,v);return v},
+  delImg(id){imgCache.delete(id);fb.deleteDoc(fb.doc(db,'images',id)).catch(()=>{});return Promise.resolve()}};
+let store=LocalStore;
+async function save(p){p.updated=Date.now();if(me)p.by=me.email;try{await store.put(p)}catch(e){if(store.mode==='local')toast('Could not save: '+e.message);throw e}
+  const i=plots.findIndex(x=>x.id===p.id);if(i<0)plots.push(p);else plots[i]=p;sortP()}
 
 /* ---------- helpers ---------- */
 function hav(a,b){const R=6371000,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r;const x=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(x)))}
 function bearing(a,b){const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return(Math.atan2(y,x)/r+360)%360}
 const fD=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?2:1)+' km';
-const fT=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const fT=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const fDate=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const gdir=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
 const gpin=(la,lo)=>`https://www.google.com/maps/search/?api=1&query=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
 const telOf=p=>String(p||'').replace(/[^\d+]/g,'');
 const waOf=p=>{let d=String(p||'').replace(/\D/g,'');if(d.startsWith('0'))d='234'+d.slice(1);return d};
 function toast(t,ms=3200){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),ms)}
-function compress(file,max=1600,q=.8){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',q))};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Could not read that image'))};img.src=url})}
+function loadImg(src){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=()=>rej(new Error('Could not read that image'));img.src=src})}
+function shrink(img,max,q){const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+async function photoFrom(file){const url=URL.createObjectURL(file);try{const img=await loadImg(url);return{src:shrink(img,1280,.72),th:shrink(img,160,.55)}}finally{URL.revokeObjectURL(url)}}
 const safeImg=s=>typeof s==='string'&&s.startsWith('data:image/')?s:'';
-async function giveFile(name,text,mime){const blob=new Blob([text],{type:mime});try{const f=new File([blob],name,{type:mime});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e.name==='AbortError')return}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);toast('Saved to Downloads: '+name)}
 const slug=s=>String(s||'plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'plot';
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
+async function giveFile(name,text,mime){
+  if(NATIVE){try{const r=await plug('Filesystem').writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});await plug('Share').share({title:name,files:[r.uri],dialogTitle:'Save or send '+name})}catch(e){if(!/cancel/i.test(e.message||''))toast('Could not share: '+(e.message||e),5000)}return}
+  const blob=new Blob([text],{type:mime});try{const f=new File([blob],name,{type:mime});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);toast('Saved to Downloads: '+name)}
+/* fill <img data-img> with full photos from storage */
+function hydrate(root){root.querySelectorAll('img[data-img]').forEach(el=>{const id=el.dataset.img;el.removeAttribute('data-img');store.getImg(id).then(v=>{if(v&&safeImg(v.src))el.src=v.src}).catch(()=>{})})}
 
 /* ---------- sheet (dialogs) ---------- */
 let sheetOpen=false;
@@ -230,36 +289,49 @@ function initMap(){
   map.on('baselayerchange',e=>{try{localStorage.setItem('lt-base',e.layer===osm?'osm':'sat')}catch(x){}});
   homeL=L.layerGroup();plotL=L.layerGroup();liveL=L.layerGroup();meL=L.layerGroup().addTo(map);
   map.on('dragstart',()=>{follow=false});
-  mapwrap.querySelector('#locate').onclick=()=>{follow=true;if(lastFix){map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),17))}if(!rec.on&&!gd.on)locateOnce()};
+  mapwrap.querySelector('#locate').onclick=()=>{follow=true;if(lastFix)map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),17));if(!rec.on&&!gd.on)locateOnce()};
 }
 function mount(slot){$(slot).append(mapwrap);setTimeout(()=>map.invalidateSize(),60)}
 let lastFix=null;
 function showMe(la,lo,acc){lastFix={lat:la,lng:lo,acc,t:Date.now()};if(!meDot){meAcc=L.circle([la,lo],{radius:acc,color:'#2a7de1',weight:1,fillOpacity:.12,interactive:false}).addTo(meL);meDot=L.circleMarker([la,lo],{radius:8,color:'#fff',weight:3,fillColor:'#2a7de1',fillOpacity:1}).bindTooltip('You').addTo(meL)}else{meDot.setLatLng([la,lo]);meAcc.setLatLng([la,lo]).setRadius(acc)}}
-function geoErr(e,quiet){const m=!window.isSecureContext?'GPS only works when the app is opened over https.':e.code===1?'Location permission is blocked. Allow location for this site in Chrome settings.':'Still waiting for GPS. Move to open sky.';if(!quiet||e.code===1)toast(m,5000);return m}
-function locateOnce(){if(!navigator.geolocation)return toast('This browser has no GPS access');toast('Finding you…');navigator.geolocation.getCurrentPosition(p=>{showMe(p.coords.latitude,p.coords.longitude,p.coords.accuracy);map.setView([p.coords.latitude,p.coords.longitude],17)},geoErr,{enableHighAccuracy:true,timeout:20000,maximumAge:5000})}
+function geoErr(e,quiet){const m=!NATIVE&&!window.isSecureContext?'GPS only works when the app is opened over https.':e.code===1?'Location permission is blocked. Allow location for LandTrail in your phone settings.':'Still waiting for GPS. Move to open sky.';if(!quiet||e.code===1)toast(m,5000);return m}
+function locateOnce(){if(!navigator.geolocation)return toast('No GPS access here');toast('Finding you…');navigator.geolocation.getCurrentPosition(p=>{showMe(p.coords.latitude,p.coords.longitude,p.coords.accuracy);map.setView([p.coords.latitude,p.coords.longitude],17)},e=>geoErr(e),{enableHighAccuracy:true,timeout:20000,maximumAge:5000})}
+/* GPS watch: native app keeps recording with the screen off; browser only while open */
+async function geoWatch(bg,onFix,onErr){
+  if(NATIVE){const BG=plug('BackgroundGeolocation');
+    if(bg){try{await plug('LocalNotifications').requestPermissions()}catch(e){}}
+    const o={requestPermissions:true,stale:false,distanceFilter:0};
+    if(bg){o.backgroundTitle='LandTrail is recording your route';o.backgroundMessage='Recording continues with the screen off. Open LandTrail to stop.'}
+    const id=await BG.addWatcher(o,(loc,err)=>{
+      if(err){onErr({code:err.code==='NOT_AUTHORIZED'?1:2});if(err.code==='NOT_AUTHORIZED')ask('LandTrail needs location permission. Open settings?','Open settings').then(y=>{if(y)BG.openSettings()});return}
+      if(loc)onFix(loc.latitude,loc.longitude,loc.accuracy??99)});
+    return()=>BG.removeWatcher({id})}
+  if(!navigator.geolocation){onErr({code:2});return()=>{}}
+  const id=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy),onErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  return()=>navigator.geolocation.clearWatch(id)}
 
 function arrows(ll,layer){let acc=0;for(let i=1;i<ll.length;i++){acc+=hav(ll[i-1],ll[i]);if(acc>=120){acc=0;L.marker(ll[i],{interactive:false,keyboard:false,icon:L.divIcon({className:'arw',html:`<i style="transform:rotate(${bearing(ll[i-1],ll[i]).toFixed(0)}deg)"></i>`,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(layer)}}}
-function markPop(m,r){return `<b>${esc(m.note||'Landmark')}</b><br><small>${fD(m.at||0)} from start of ${esc(r.name)}</small>${safeImg(m.photo)?`<img src="${esc(m.photo)}" alt="">`:''}`}
+function markPop(m,r){return `<b>${esc(m.note||'Landmark')}</b><br><small>${fD(m.at||0)} from start of ${esc(r.name)}</small>${safeImg(m.th)?`<img src="${esc(m.th)}" alt="">`:''}`}
 function drawPlot(p,layer,onlyRoute){
   layer.clearLayers();const b=[];
   p.routes.forEach(r=>{if(onlyRoute&&r.id!==onlyRoute)return;const ll=r.points.map(q=>[q[0],q[1]]);
     if(ll.length>1){L.polyline(ll,{color:'#13201a',weight:9,opacity:.55}).addTo(layer);L.polyline(ll,{color:'#ffc400',weight:5,opacity:1}).addTo(layer);arrows(ll,layer);
       L.circleMarker(ll[0],{radius:8,color:'#fff',weight:3,fillColor:'#2a7de1',fillOpacity:1}).bindTooltip('Start: '+esc(r.name)).addTo(layer);b.push(...ll)}
-    (r.marks||[]).forEach(m=>{L.circleMarker([m.lat,m.lng],{radius:7,color:'#fff',weight:2,fillColor:'#ff8a00',fillOpacity:1}).bindPopup(markPop(m,r)).addTo(layer);b.push([m.lat,m.lng])})});
+    r.marks.forEach(m=>{L.circleMarker([m.lat,m.lng],{radius:7,color:'#fff',weight:2,fillColor:'#ff8a00',fillOpacity:1}).bindPopup(markPop(m,r)).addTo(layer);b.push([m.lat,m.lng])})});
   if(p.lat!=null){L.circleMarker([p.lat,p.lng],{radius:11,color:'#fff',weight:3,fillColor:'#c4372c',fillOpacity:1}).bindTooltip(esc(p.name),{permanent:true,direction:'top',offset:[0,-10],className:'lbl'}).addTo(layer);b.push([p.lat,p.lng])}
   return b}
 function fit(b){if(b.length>1)map.fitBounds(b,{padding:[36,36],maxZoom:18});else if(b.length)map.setView(b[0],17)}
 
 /* ---------- navigation ---------- */
 let cur={v:'home'};
-const titles={home:'LandTrail',rec:'Recording route',go:'Follow route'};
+const titles={home:'LandTrail',rec:'Recording route',go:'Follow route',auth:'LandTrail'};
 function nav(v,id){history.pushState({v,id},'');show(v,id)}
 function show(v,id){
   if(v==='plot'&&!find(id))v='home';
-  cur={v,id};['home','plot','rec','go'].forEach(n=>$('#v-'+n).hidden=n!==v);
-  $('#back').hidden=v==='home';
+  cur={v,id};['auth','home','plot','rec','go'].forEach(n=>$('#v-'+n).hidden=n!==v);
+  $('#back').hidden=v==='home'||v==='auth';
   [homeL,plotL,liveL].forEach(l=>map.removeLayer(l));
-  if(v==='home')renderHome();
+  if(v==='home')renderHome(true);
   else if(v==='plot')renderPlot(find(id));
   else if(v==='rec'){mount('#recMap');liveL.addTo(map);const p=rec.plotId&&find(rec.plotId);if(p){drawPlot(p,plotL);plotL.addTo(map)}}
   else if(v==='go')mount('#goMap');
@@ -269,19 +341,29 @@ window.addEventListener('popstate',e=>{
   if(sheetOpen&&!sheet.dataset.lock){closeSheet();history.pushState(cur,'');return}
   if(rec.on){history.pushState(cur,'');stopFlow();return}
   if(gd.on){history.pushState(cur,'');exitGo();return}
+  if(cur.v==='auth'){history.pushState(cur,'');return}
   const s=e.state||{v:'home'};show(s.v,s.id)});
 $('#back').onclick=()=>history.back();
+/* in the Android app, links open Google Maps, the dialer and WhatsApp directly */
+if(NATIVE)document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const h=a.getAttribute('href');if(/^(https?:|tel:|mailto:)/.test(h)&&!h.startsWith(location.origin)){e.preventDefault();location.href=h}},true);
+
+/* live updates from the team */
+let lastJSON='',homeFitted=false;
+function onPlots(list){plots=list;sortP();if(!booted)return;
+  if(cur.v==='home')renderHome(!homeFitted);
+  else if(cur.v==='plot'){const p=find(cur.id);if(!p){history.replaceState({v:'home'},'');show('home');return}
+    if(!sheetOpen&&document.activeElement?.id!=='notes'&&JSON.stringify(p)!==lastJSON){const y=$('#v-plot').scrollTop;renderPlot(p,true);$('#v-plot').scrollTop=y}}}
 
 /* ---------- home ---------- */
 function plotHay(p){return[p.name,p.notes,...p.contacts.flatMap(c=>[c.name,c.phone,c.role])].join(' ').toLowerCase()}
-function renderHome(){
+function renderHome(refit){
   mount('#homeMap');homeL.clearLayers();const b=[];
   plots.forEach(p=>{if(p.lat==null)return;L.circleMarker([p.lat,p.lng],{radius:10,color:'#fff',weight:3,fillColor:'#c4372c',fillOpacity:1}).bindTooltip(esc(p.name),{permanent:true,direction:'top',offset:[0,-10],className:'lbl'}).on('click',()=>nav('plot',p.id)).addTo(homeL);b.push([p.lat,p.lng])});
-  homeL.addTo(map);if(b.length)fit(b);
+  homeL.addTo(map);if(refit&&b.length){fit(b);homeFitted=true}
   renderList()}
 function renderList(){
   const q=$('#q').value.trim().toLowerCase();const ps=plots.filter(p=>!q||plotHay(p).includes(q));
-  $('#list').innerHTML=ps.length?ps.map(p=>{const img=safeImg(p.photos[0]?.src);return `<button class="card" data-open="${esc(p.id)}">${img?`<img src="${esc(img)}" alt="">`:'<div class="noimg"></div>'}<div><b>${esc(p.name)}${p.lat==null?'<span class="tag">no location</span>':''}</b><span>${p.photos.length} photo${p.photos.length===1?'':'s'} · ${p.contacts.length} contact${p.contacts.length===1?'':'s'} · ${p.routes.length} route${p.routes.length===1?'':'s'}</span>${p.contacts[0]?`<span>${esc(p.contacts[0].name)}${p.contacts[0].phone?' · '+esc(p.contacts[0].phone):''}</span>`:''}</div></button>`}).join(''):(plots.length?'<p class="empty" style="margin-top:14px">No plot matches that search.</p>':'<p class="empty" style="margin-top:14px">No plots yet. Tap <b>+ New plot</b>, or <b>Record a route</b> as you walk to the land and save it at the end.</p>')}
+  $('#list').innerHTML=ps.length?ps.map(p=>{const img=safeImg(p.photos[0]?.th);return `<button class="card" data-open="${esc(p.id)}">${img?`<img src="${esc(img)}" alt="">`:'<div class="noimg"></div>'}<div><b>${esc(p.name)}${p.lat==null?'<span class="tag">no location</span>':''}</b><span>${p.photos.length} photo${p.photos.length===1?'':'s'} · ${p.contacts.length} contact${p.contacts.length===1?'':'s'} · ${p.routes.length} route${p.routes.length===1?'':'s'}</span>${p.contacts[0]?`<span>${esc(p.contacts[0].name)}${p.contacts[0].phone?' · '+esc(p.contacts[0].phone):''}</span>`:''}</div></button>`}).join(''):(plots.length?'<p class="empty" style="margin-top:14px">No plot matches that search.</p>':'<p class="empty" style="margin-top:14px">No plots yet. Tap <b>+ New plot</b>, or <b>Record a route</b> as you go to the land and save it at the end.</p>')}
 $('#q').addEventListener('input',renderList);
 $('#list').addEventListener('click',e=>{const c=e.target.closest('[data-open]');if(c)nav('plot',c.dataset.open)});
 $('#v-home').addEventListener('click',async e=>{const a=e.target.closest('[data-act]')?.dataset.act;
@@ -289,11 +371,12 @@ $('#v-home').addEventListener('click',async e=>{const a=e.target.closest('[data-
   if(a==='rec')startRec(null)});
 
 /* ---------- plot page ---------- */
-function renderPlot(p){
+function renderPlot(p,keepMap){
   const v=$('#v-plot');const r0=p.routes.find(r=>r.points.length>1);const start=r0&&r0.points[0];
+  lastJSON=JSON.stringify(p);
   v.innerHTML=`<div class="mapslot" id="plotMap"></div><div class="pad">
   <h2 class="pname" style="margin-top:4px">${esc(p.name)}</h2>
-  <p class="sub">${p.lat!=null?`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · <a href="${gpin(p.lat,p.lng)}" target="_blank" rel="noopener">open in Google Maps</a>`:'No location set yet. Record a route or set it below.'}</p>
+  <p class="sub">${p.lat!=null?`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · <a href="${gpin(p.lat,p.lng)}" target="_blank" rel="noopener">open in Google Maps</a>`:'No location set yet. Record a route or set it below.'}${p.by?`<br>Last edited by ${esc(p.by)}`:''}</p>
   <div class="row">
    ${start?`<a class="btn pri wide" target="_blank" rel="noopener" href="${gdir(start[0],start[1])}">Google Maps to route start</a><button class="btn pri wide" data-act="follow" data-r="${esc(r0.id)}">Follow my route</button>`:''}
    ${p.lat!=null?`<a class="btn wide ${start?'':'pri'}" target="_blank" rel="noopener" href="${gdir(p.lat,p.lng)}">Google Maps to plot</a>`:''}
@@ -302,22 +385,22 @@ function renderPlot(p){
    <button class="btn wide" data-act="rename">Rename</button>
   </div>
   <h2>Photos <button class="mini" data-act="addPhoto">+ Add photos</button></h2>
-  <div class="grid">${p.photos.map((ph,i)=>`<button class="ph" data-act="photo" data-i="${i}" aria-label="Photo ${i+1}"><img src="${esc(safeImg(ph.src))}" alt="${esc(ph.cap)}"></button>`).join('')||'<p class="empty">No photos yet.</p>'}</div>
+  <div class="grid">${p.photos.map((ph,i)=>`<button class="ph" data-act="photo" data-i="${i}" aria-label="Photo ${i+1}"><img src="${esc(safeImg(ph.th))}" alt="${esc(ph.cap)}"></button>`).join('')||'<p class="empty">No photos yet.</p>'}</div>
   <h2>People who know this land <button class="mini" data-act="addPerson">+ Add</button></h2>
   ${p.contacts.map((c,i)=>{const t=telOf(c.phone);return `<div class="person"><b>${esc(c.name)}</b>${c.role?`<span class="role">${esc(c.role)}</span>`:''}${c.phone?`<span class="num">${esc(c.phone)}</span>`:''}<div class="acts">${t?`<a class="mini" href="tel:${esc(t)}">Call</a><a class="mini" target="_blank" rel="noopener" href="https://wa.me/${waOf(c.phone)}">WhatsApp</a>`:''}<button class="mini" data-act="editPerson" data-i="${i}">Edit</button></div></div>`}).join('')||'<p class="empty">No one added yet. Add the seller, agent, village head, or the okada man who knows the way.</p>'}
   <h2>Notes</h2>
   <textarea id="notes" rows="4" placeholder="Size, price paid, survey number, boundaries, neighbours…">${esc(p.notes)}</textarea>
   <h2>Routes</h2>
-  ${p.routes.map((r,i)=>`<div class="route"><b>${esc(r.name)}</b><div class="meta">${fD(r.dist||0)} · ${fT(r.dur||0)} walk/drive · recorded ${fDate(r.created)}</div>
-   ${(r.marks||[]).length?`<ol>${r.marks.map(m=>`<li>${esc(m.note||'Landmark')} <small>at ${fD(m.at||0)}</small></li>`).join('')}</ol>`:''}
+  ${p.routes.map((r,i)=>`<div class="route"><b>${esc(r.name)}</b><div class="meta">${fD(r.dist||0)} · ${fT(r.dur||0)} · recorded ${fDate(r.created)}${r.by?' by '+esc(r.by):''}</div>
+   ${r.marks.length?`<ol>${r.marks.map(m=>`<li>${esc(m.note||'Landmark')} <small>at ${fD(m.at||0)}</small></li>`).join('')}</ol>`:''}
    <div class="acts"><button class="mini" data-act="showR" data-r="${esc(r.id)}">Show on map</button>${r.points.length>1?`<button class="mini" data-act="follow" data-r="${esc(r.id)}">Follow</button><a class="mini" target="_blank" rel="noopener" href="${gdir(r.points[0][0],r.points[0][1])}">Google Maps to start</a>`:''}<button class="mini" data-act="renR" data-i="${i}">Rename</button><button class="mini" data-act="delR" data-i="${i}">Delete</button></div></div>`).join('')||'<p class="empty">No routes yet. Tap <b>Record route to here</b> the next time you go.</p>'}
   <h2>Export</h2>
   <div class="row"><button class="btn wide" data-act="kml">KML (Google Maps)</button><button class="btn wide" data-act="gpx">GPX</button></div>
   <p class="sub" style="margin-top:8px">KML imports into Google My Maps, which shows up in the Google Maps app under Saved → Maps.</p>
   <div class="row" style="margin-top:28px"><button class="btn danger wide" data-act="delPlot">Delete this plot</button></div>
   </div>`;
-  mount('#plotMap');fit(drawPlot(p,plotL));plotL.addTo(map);
-  $('#notes').addEventListener('change',async e=>{p.notes=e.target.value;await save(p);toast('Notes saved')});
+  const c=map.getCenter(),z=map.getZoom();mount('#plotMap');const b=drawPlot(p,plotL);plotL.addTo(map);if(keepMap)map.setView(c,z,{animate:false});else fit(b);
+  $('#notes').addEventListener('change',async e=>{const q=find(p.id)||p;q.notes=e.target.value;await save(q);lastJSON=JSON.stringify(q);toast('Notes saved')});
 }
 $('#v-plot').addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,p=find(cur.id);if(!p)return;const i=+el.dataset.i;
@@ -331,17 +414,20 @@ $('#v-plot').addEventListener('click',async e=>{
   if(a==='editPerson')personSheet(p,i);
   if(a==='showR'){$('#v-plot').scrollTo({top:0,behavior:'smooth'});fit(drawPlot(p,plotL,el.dataset.r))}
   if(a==='renR'){const n=await prompt2('Rename route',p.routes[i].name);if(n){p.routes[i].name=n;await save(p);show('plot',p.id)}}
-  if(a==='delR'){if(await ask(`Delete route "${p.routes[i].name}"?`,'Delete',true)){p.routes.splice(i,1);await save(p);show('plot',p.id)}}
+  if(a==='delR'){if(await ask(`Delete route "${p.routes[i].name}"?`,'Delete',true)){const r=p.routes.splice(i,1)[0];r.marks.forEach(m=>{if(m.img)store.delImg(m.img)});await save(p);show('plot',p.id)}}
   if(a==='kml')giveFile(slug(p.name)+'.kml',kml([p]),'application/vnd.google-earth.kml+xml');
   if(a==='gpx')giveFile(slug(p.name)+'.gpx',gpx(p),'application/gpx+xml');
-  if(a==='delPlot'){if(await ask(`Delete "${p.name}" with all its photos, people and routes?`,'Delete',true)){await DB.del(p.id);plots=plots.filter(x=>x.id!==p.id);history.back()}}
+  if(a==='delPlot'){if(await ask(`Delete "${p.name}" with all its photos, people and routes? This removes it for the whole team.`,'Delete',true)){await store.del(p);plots=plots.filter(x=>x.id!==p.id);history.back()}}
 });
 
 let photoTarget=null;
-$('#photoIn').addEventListener('change',async e=>{const p=find(photoTarget);const fs=[...e.target.files];if(!p||!fs.length)return;toast(`Adding ${fs.length} photo${fs.length>1?'s':''}…`);let n=0;for(const f of fs){try{p.photos.push({id:uid(),src:await compress(f),cap:'',t:Date.now()});n++}catch(x){toast(x.message)}}await save(p);if(cur.v==='plot'&&cur.id===p.id)show('plot',p.id);toast(`${n} photo${n===1?'':'s'} added`)});
-function photoSheet(p,i){const ph=p.photos[i];if(!ph)return;openSheet(`<img class="big" src="${esc(safeImg(ph.src))}" alt=""><label class="f" for="cap">Caption</label><input id="cap" value="${esc(ph.cap)}" placeholder="e.g. Front of the land from the road"><div class="row"><button class="btn danger wide" id="phDel">Delete photo</button><button class="btn pri wide" id="phOk">Done</button></div>`);
+$('#photoIn').addEventListener('change',async e=>{const p=find(photoTarget);const fs=[...e.target.files];if(!p||!fs.length)return;toast(`Adding ${fs.length} photo${fs.length>1?'s':''}…`);let n=0;
+  for(const f of fs){try{const {src,th}=await photoFrom(f);const id=uid();await store.putImg({id,plotId:p.id,src});p.photos.push({id,cap:'',t:Date.now(),th});n++}catch(x){toast(x.message)}}
+  await save(p);if(cur.v==='plot'&&cur.id===p.id)show('plot',p.id);toast(`${n} photo${n===1?'':'s'} added`)});
+function photoSheet(p,i){const ph=p.photos[i];if(!ph)return;openSheet(`<img class="big" src="${esc(safeImg(ph.th))}" data-img="${esc(ph.id)}" alt=""><label class="f" for="cap">Caption</label><input id="cap" value="${esc(ph.cap)}" placeholder="e.g. Front of the land from the road"><div class="row"><button class="btn danger wide" id="phDel">Delete photo</button><button class="btn pri wide" id="phOk">Done</button></div>`);
+  hydrate(sb);
   $('#phOk').onclick=async()=>{ph.cap=$('#cap').value.trim();closeSheet();await save(p);show('plot',p.id)};
-  $('#phDel').onclick=async()=>{p.photos.splice(i,1);closeSheet();await save(p);show('plot',p.id)}}
+  $('#phDel').onclick=async()=>{p.photos.splice(i,1);store.delImg(ph.id);closeSheet();await save(p);show('plot',p.id)}}
 function personSheet(p,i){const c=i>=0?p.contacts[i]:{name:'',phone:'',role:''};
   openSheet(`<h3>${i>=0?'Edit person':'Add person'}</h3><label class="f" for="cN">Name</label><input id="cN" value="${esc(c.name)}" placeholder="e.g. Chief Okafor"><label class="f" for="cP">Phone number</label><input id="cP" type="tel" value="${esc(c.phone)}" placeholder="e.g. 0803 123 4567"><label class="f" for="cR">How they help</label><input id="cR" value="${esc(c.role)}" placeholder="e.g. Seller, knows the boundaries"><div class="row">${i>=0?'<button class="btn danger wide" id="cDel">Remove</button>':'<button class="btn wide" id="cNo">Cancel</button>'}<button class="btn pri wide" id="cOk">Save</button></div>`);
   setTimeout(()=>$('#cN')?.focus(),50);
@@ -354,47 +440,47 @@ function locSheet(p){openSheet(`<h3>Set plot location</h3><p>Stand on the land a
   <div class="row"><button class="btn wide" id="lNo">Cancel</button><button class="btn wide" id="lOk">Save coordinates</button></div>`);
   $('#lNo').onclick=closeSheet;
   $('#lOk').onclick=async()=>{const ll=parseLL($('#lTxt').value);if(!ll)return toast('Use the form 6.152341, 6.786512');[p.lat,p.lng]=ll;closeSheet();await save(p);show('plot',p.id)};
-  $('#lGps').onclick=()=>{toast('Getting GPS… stand still');navigator.geolocation.getCurrentPosition(async q=>{const c=q.coords;if(c.accuracy>60)toast(`GPS is rough (±${Math.round(c.accuracy)} m). Saved anyway, try again in open sky.`,5000);p.lat=+c.latitude.toFixed(6);p.lng=+c.longitude.toFixed(6);closeSheet();await save(p);show('plot',p.id)},geoErr,{enableHighAccuracy:true,timeout:30000,maximumAge:0})};
+  $('#lGps').onclick=()=>{toast('Getting GPS… stand still');navigator.geolocation.getCurrentPosition(async q=>{const c=q.coords;if(c.accuracy>60)toast(`GPS is rough (±${Math.round(c.accuracy)} m). Saved anyway, try again in open sky.`,5000);p.lat=+c.latitude.toFixed(6);p.lng=+c.longitude.toFixed(6);closeSheet();await save(p);show('plot',p.id)},e=>geoErr(e),{enableHighAccuracy:true,timeout:30000,maximumAge:0})};
   $('#lTap').onclick=()=>{closeSheet();$('#v-plot').scrollTo({top:0});toast('Tap the map where the land is',5000);map.once('click',async ev=>{p.lat=+ev.latlng.lat.toFixed(6);p.lng=+ev.latlng.lng.toFixed(6);await save(p);show('plot',p.id);toast('Location saved')})}}
 
 /* ---------- recording ---------- */
-const rec={on:false,paused:false,plotId:null,points:[],marks:[],dist:0,t0:0,pausedMs:0,pauseAt:0,watch:null,line:null,tick:null,lastSave:0};
+const rec={on:false,paused:false,plotId:null,points:[],marks:[],dist:0,t0:0,pausedMs:0,pauseAt:0,stopWatch:null,line:null,tick:null,lastSave:0};
 let wl=null;
-async function awake(on){try{if(on&&'wakeLock' in navigator&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen')}else if(!on&&wl){await wl.release();wl=null}}catch(e){}}
+async function awake(on){if(NATIVE)return;try{if(on&&'wakeLock' in navigator&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen')}else if(!on&&wl){await wl.release();wl=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(rec.on||gd.on))awake(true);if(document.visibilityState==='hidden'&&rec.on)persistRec()});
 function persistRec(){const {plotId,points,marks,dist,t0,pausedMs}=rec;return DB.kvSet('rec',{plotId,points,marks,dist,t0,pausedMs,saved:Date.now()}).catch(()=>{})}
-function startRec(plotId,resume){
-  if(!navigator.geolocation)return toast('This browser has no GPS access');
-  if(!window.isSecureContext)return toast('GPS needs the app opened over https',5000);
+const markDot=m=>L.circleMarker([m.lat,m.lng],{radius:7,color:'#fff',weight:2,fillColor:'#ff8a00',fillOpacity:1}).bindPopup(esc(m.note||'Landmark')).addTo(liveL);
+async function startRec(plotId,resume){
+  if(!NATIVE&&!navigator.geolocation)return toast('No GPS access here');
+  if(!NATIVE&&!window.isSecureContext)return toast('GPS needs the app opened over https',5000);
   Object.assign(rec,{on:true,paused:false,plotId,points:[],marks:[],dist:0,t0:Date.now(),pausedMs:0,pauseAt:0,lastSave:0},resume||{});
-  liveL.clearLayers();rec.line=L.polyline(rec.points.map(q=>[q[0],q[1]]),{color:'#ffc400',weight:6}).addTo(liveL);
-  rec.marks.forEach(m=>L.circleMarker([m.lat,m.lng],{radius:7,color:'#fff',weight:2,fillColor:'#ff8a00',fillOpacity:1}).bindPopup(esc(m.note||'Landmark')).addTo(liveL));
+  liveL.clearLayers();rec.line=L.polyline(rec.points.map(q=>[q[0],q[1]]),{color:'#ffc400',weight:6}).addTo(liveL);rec.marks.forEach(markDot);
   follow=true;$('#recdot').classList.add('on');$('#rPause').textContent='Pause';
   nav('rec');if(rec.points.length)map.setView(rec.points.at(-1).slice(0,2),18);else if(lastFix)map.setView([lastFix.lat,lastFix.lng],18);
-  rec.watch=navigator.geolocation.watchPosition(onRecFix,e=>{$('#rMsg').textContent=geoErr(e,1);$('#rMsg').className='msg warn'},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
-  rec.tick=setInterval(recTick,1000);recTick();awake(true);persistRec()}
+  rec.tick=setInterval(recTick,1000);recTick();awake(true);persistRec();
+  try{rec.stopWatch=await geoWatch(true,onRecFix,e=>{$('#rMsg').textContent=geoErr(e,1);$('#rMsg').className='msg warn'})}catch(e){toast('GPS could not start: '+(e.message||e),6000)}}
 function recTick(){const now=rec.paused?rec.pauseAt:Date.now();$('#rTime').textContent=fT(now-rec.t0-rec.pausedMs);$('#rDist').textContent=fD(rec.dist)}
-function onRecFix(pos){
-  const {latitude:la,longitude:lo,accuracy:a}=pos.coords;showMe(la,lo,a);
+function onRecFix(la,lo,a){
+  if(!rec.on)return;showMe(la,lo,a);
   $('#rAcc').textContent='±'+Math.round(a)+' m';
-  if(follow){if(map.getZoom()<16)map.setView([la,lo],18);else map.panTo([la,lo],{animate:true})}
+  if(follow&&!document.hidden){if(map.getZoom()<16)map.setView([la,lo],18);else map.panTo([la,lo],{animate:true})}
   const m=$('#rMsg');
   if(rec.paused){m.textContent='Paused. Tap Resume to keep recording.';m.className='msg';return}
   if(a>MAXACC){m.textContent=`Weak GPS (±${Math.round(a)} m). Waiting for a better fix…`;m.className='msg warn';return}
-  m.textContent='Recording. Keep this screen open; GPS stops if you switch apps or lock the phone.';m.className='msg';
+  m.textContent=NATIVE?'Recording. You can lock the phone; it keeps going until you tap Stop.':'Recording. Keep this screen open; GPS stops if you switch apps or lock the phone.';m.className='msg';
   const pt=[+la.toFixed(6),+lo.toFixed(6),Date.now(),Math.round(a)],last=rec.points.at(-1);
   if(last){const d=hav(last,pt);if(d<Math.max(4,a*.5))return;rec.dist+=d}
   rec.points.push(pt);rec.line.addLatLng([pt[0],pt[1]]);recTick();
   if(rec.points.length-rec.lastSave>=5){rec.lastSave=rec.points.length;persistRec()}}
-function endWatch(){if(rec.watch!=null)navigator.geolocation.clearWatch(rec.watch);rec.watch=null;clearInterval(rec.tick)}
+function endWatch(){if(rec.stopWatch)try{rec.stopWatch()}catch(e){}rec.stopWatch=null;clearInterval(rec.tick)}
 function markSheet(){
   const fix=lastFix;if(!fix)return toast('No GPS fix yet');
-  let photo='';
-  openSheet(`<h3>Add landmark</h3><p>Pinned where you are now. Describe what you see so you can find the way again.</p><textarea id="mNote" rows="3" placeholder="e.g. Turn left after the blue church gate"></textarea><div class="row"><label class="btn wide">Take photo<input type="file" id="mPh" accept="image/*" capture="environment" hidden></label></div><img id="mPrev" class="prev" hidden alt=""><div class="row"><button class="btn wide" id="mNo">Cancel</button><button class="btn pri wide" id="mOk">Save landmark</button></div>`);
+  let ph=null;
+  openSheet(`<h3>Add landmark</h3><p>Pinned where you are now. Describe what you see so anyone can find the way again.</p><textarea id="mNote" rows="3" placeholder="e.g. Turn left after the blue church gate"></textarea><div class="row"><label class="btn wide">Take photo<input type="file" id="mPh" accept="image/*" capture="environment" hidden></label></div><img id="mPrev" class="prev" hidden alt=""><div class="row"><button class="btn wide" id="mNo">Cancel</button><button class="btn pri wide" id="mOk">Save landmark</button></div>`);
   setTimeout(()=>$('#mNote')?.focus(),50);
-  $('#mPh').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{photo=await compress(f,1200,.75);const im=$('#mPrev');im.src=photo;im.hidden=false}catch(x){toast(x.message)}};
+  $('#mPh').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{ph=await photoFrom(f);const im=$('#mPrev');im.src=ph.th;im.hidden=false}catch(x){toast(x.message)}};
   $('#mNo').onclick=closeSheet;
-  $('#mOk').onclick=()=>{const m={lat:+fix.lat.toFixed(6),lng:+fix.lng.toFixed(6),note:$('#mNote').value.trim(),photo,at:rec.dist,t:Date.now()};rec.marks.push(m);L.circleMarker([m.lat,m.lng],{radius:7,color:'#fff',weight:2,fillColor:'#ff8a00',fillOpacity:1}).bindPopup(esc(m.note||'Landmark')).addTo(liveL);closeSheet();persistRec();toast('Landmark saved')}}
+  $('#mOk').onclick=()=>{const m={lat:+fix.lat.toFixed(6),lng:+fix.lng.toFixed(6),note:$('#mNote').value.trim(),at:rec.dist,t:Date.now()};if(ph){m._src=ph.src;m.th=ph.th}rec.marks.push(m);markDot(m);closeSheet();persistRec();toast('Landmark saved')}}
 function stopFlow(){
   const n=rec.points.length,can=n>=2;const def=rec.plotId||'__new';const tgt=rec.plotId&&find(rec.plotId);
   sheet.dataset.lock='1';
@@ -402,7 +488,7 @@ function stopFlow(){
   ${can?`<label class="f" for="sName">Route name</label><input id="sName" value="Route ${esc(fDate(Date.now()))}">
   <label class="f" for="sPlot">Save to</label><select id="sPlot"><option value="__new">New plot…</option>${plots.map(p=>`<option value="${esc(p.id)}"${p.id===def?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
   <div id="sNewW"><label class="f" for="sNew">New plot name</label><input id="sNew" placeholder="e.g. Ogidi land behind the school"></div>
-  <label class="chk"><input type="checkbox" id="sLoc" ${!tgt||tgt.lat==null?'checked':''}> Set the plot's location to where I stopped</label>`:'<p>Walk a little further in open sky so GPS can record your path.</p>'}
+  <label class="chk"><input type="checkbox" id="sLoc" ${!tgt||tgt.lat==null?'checked':''}> Set the plot's location to where I stopped</label>`:'<p>Move a little further in open sky so GPS can record your path.</p>'}
   <div class="row"><button class="btn danger wide" id="sDis">Discard</button><button class="btn wide" id="sKeep">Keep recording</button>${can?'<button class="btn pri wide" id="sOk">Save</button>':''}</div>`);
   const tog=()=>{const w=$('#sNewW');if(w)w.hidden=$('#sPlot').value!=='__new'};
   if(can){tog();$('#sPlot').onchange=()=>{tog();const p=find($('#sPlot').value);$('#sLoc').checked=!p||p.lat==null}}
@@ -410,42 +496,42 @@ function stopFlow(){
   $('#sKeep').onclick=unlock;
   $('#sDis').onclick=async()=>{unlock();if(await ask('Throw away this recording?','Discard',true))finishRec(null);else stopFlow()};
   if(can)$('#sOk').onclick=async()=>{
-    let pid=$('#sPlot').value,p;
-    if(pid==='__new'){p=newPlot($('#sNew').value.trim()||'Plot '+fDate(Date.now()))}else p=find(pid);
-    const end=rec.points.at(-1),now=rec.paused?rec.pauseAt:Date.now();
-    p.routes.unshift({id:uid(),name:$('#sName').value.trim()||'Route',created:rec.t0,points:rec.points,marks:rec.marks,dist:rec.dist,dur:now-rec.t0-rec.pausedMs});
-    if($('#sLoc').checked){p.lat=end[0];p.lng=end[1]}
-    unlock();await save(p);finishRec(p.id);toast('Route saved')}}
+    const pid=$('#sPlot').value;const p=pid==='__new'?newPlot($('#sNew').value.trim()||'Plot '+fDate(Date.now())):find(pid);
+    const end=rec.points.at(-1),now=rec.paused?rec.pauseAt:Date.now(),setLoc=$('#sLoc').checked,name=$('#sName').value.trim()||'Route';
+    unlock();
+    const marks=[];for(const m of rec.marks){const k={...m};if(k._src){k.img=uid();await store.putImg({id:k.img,plotId:p.id,src:k._src});delete k._src}marks.push(k)}
+    p.routes.unshift({id:uid(),name,created:rec.t0,points:rec.points,marks,dist:rec.dist,dur:now-rec.t0-rec.pausedMs,by:me?me.email:''});
+    if(setLoc){p.lat=end[0];p.lng=end[1]}
+    await save(p);finishRec(p.id);toast('Route saved')}}
 async function finishRec(pid){endWatch();rec.on=false;awake(false);$('#recdot').classList.remove('on');await DB.kvDel('rec').catch(()=>{});liveL.clearLayers();
   if(pid){history.replaceState({v:'plot',id:pid},'');show('plot',pid)}else history.back()}
 $('#v-rec').addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;
   if(a==='mark')markSheet();
   if(a==='stop')stopFlow();
-  if(a==='pause'){if(!rec.paused){rec.paused=true;rec.pauseAt=Date.now();$('#rPause').textContent='Resume';$('#rMsg').textContent='Paused.'}else{rec.pausedMs+=Date.now()-rec.pauseAt;rec.paused=false;$('#rPause').textContent='Pause';const l=rec.points.at(-1);if(l)rec.points.push([l[0],l[1],Date.now(),l[3]])}recTick()}});
+  if(a==='pause'){if(!rec.paused){rec.paused=true;rec.pauseAt=Date.now();$('#rPause').textContent='Resume';$('#rMsg').textContent='Paused.'}else{rec.pausedMs+=Date.now()-rec.pauseAt;rec.paused=false;$('#rPause').textContent='Pause'}recTick()}});
 
 /* ---------- follow a saved route ---------- */
-const gd={on:false,plotId:null,r:null,cum:[],watch:null};
-function startGo(pid,rid){
+const gd={on:false,plotId:null,r:null,cum:[],stopWatch:null};
+async function startGo(pid,rid){
   const p=find(pid),r=p&&p.routes.find(x=>x.id===rid);if(!r||r.points.length<2)return;
-  if(!window.isSecureContext)return toast('GPS needs the app opened over https',5000);
+  if(!NATIVE&&!window.isSecureContext)return toast('GPS needs the app opened over https',5000);
   Object.assign(gd,{on:true,plotId:pid,r,cum:[0]});for(let i=1;i<r.points.length;i++)gd.cum.push(gd.cum[i-1]+hav(r.points[i-1],r.points[i]));
   $('#gStart').href=gdir(r.points[0][0],r.points[0][1]);
   nav('go');fit(drawPlot(p,plotL,rid));plotL.addTo(map);follow=false;
-  $('#gLeft').textContent=fD(gd.cum.at(-1));
-  gd.watch=navigator.geolocation.watchPosition(onGoFix,e=>{$('#gMsg').textContent=geoErr(e,1);$('#gMsg').className='msg warn'},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
-  awake(true)}
-function onGoFix(pos){
-  const {latitude:la,longitude:lo,accuracy:a}=pos.coords,me=[la,lo];showMe(la,lo,a);
-  const pts=gd.r.points;let bi=0,bd=Infinity;for(let i=0;i<pts.length;i++){const d=hav(me,pts[i]);if(d<bd){bd=d;bi=i}}
+  $('#gLeft').textContent=fD(gd.cum.at(-1));awake(true);
+  try{gd.stopWatch=await geoWatch(false,onGoFix,e=>{$('#gMsg').textContent=geoErr(e,1);$('#gMsg').className='msg warn'})}catch(e){toast('GPS could not start: '+(e.message||e),6000)}}
+function onGoFix(la,lo,a){
+  if(!gd.on)return;const me2=[la,lo];showMe(la,lo,a);
+  const pts=gd.r.points;let bi=0,bd=Infinity;for(let i=0;i<pts.length;i++){const d=hav(me2,pts[i]);if(d<bd){bd=d;bi=i}}
   const left=gd.cum.at(-1)-gd.cum[bi];
   $('#gLeft').textContent=fD(left);$('#gOff').textContent=fD(bd);$('#gAcc').textContent='±'+Math.round(a)+' m';
   const m=$('#gMsg');
   if(bd>200&&bi===0){m.textContent='You are far from the start. Use Google Maps to reach the blue start dot first.';m.className='msg warn'}
   else if(bd>Math.max(60,a*1.5)){m.textContent='You have left the recorded route. Head back to the yellow line.';m.className='msg warn'}
   else if(left<40){m.textContent='You are at the end of the route. The land should be right here.';m.className='msg'}
-  else{const next=(gd.r.marks||[]).filter(k=>(k.at||0)>gd.cum[bi]).sort((x,y)=>x.at-y.at)[0];m.textContent=next?`Next landmark in ~${fD(next.at-gd.cum[bi])}: ${next.note||'landmark'}`:'On route. Follow the arrows.';m.className='msg'}
-  if(follow)map.panTo(me)}
-function exitGo(){if(gd.watch!=null)navigator.geolocation.clearWatch(gd.watch);gd.watch=null;gd.on=false;awake(false);history.back()}
+  else{const next=gd.r.marks.filter(k=>(k.at||0)>gd.cum[bi]).sort((x,y)=>x.at-y.at)[0];m.textContent=next?`Next landmark in ~${fD(next.at-gd.cum[bi])}: ${next.note||'landmark'}`:'On route. Follow the arrows.';m.className='msg'}
+  if(follow)map.panTo(me2)}
+function exitGo(){if(gd.stopWatch)try{gd.stopWatch()}catch(e){}gd.stopWatch=null;gd.on=false;awake(false);history.back()}
 $('#v-go').addEventListener('click',e=>{if(e.target.closest('[data-act="exitGo"]'))exitGo()});
 
 /* ---------- export / backup ---------- */
@@ -455,49 +541,130 @@ function kml(ps){
   const body=ps.map(p=>{const desc=[p.notes,...p.contacts.map(c=>[c.name,c.role,c.phone].filter(Boolean).join(' – '))].filter(Boolean).join('\n');
     let s=p.lat!=null?pm(p.name,desc,`<Point><coordinates>${p.lng},${p.lat},0</coordinates></Point>`,'plot'):'';
     p.routes.forEach(r=>{if(r.points.length>1)s+=pm(`${p.name} – ${r.name}`,`${fD(r.dist||0)} recorded ${fDate(r.created)}`,`<LineString><tessellate>1</tessellate><coordinates>${r.points.map(q=>q[1]+','+q[0]+',0').join(' ')}</coordinates></LineString>`,'route');
-      (r.marks||[]).forEach(m=>{s+=pm(m.note||'Landmark',`On the way to ${p.name}, ${fD(m.at||0)} from start`,`<Point><coordinates>${m.lng},${m.lat},0</coordinates></Point>`,'mark')})});
+      r.marks.forEach(m=>{s+=pm(m.note||'Landmark',`On the way to ${p.name}, ${fD(m.at||0)} from start`,`<Point><coordinates>${m.lng},${m.lat},0</coordinates></Point>`,'mark')})});
     return `<Folder><name>${X(p.name)}</name>${s}</Folder>`}).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>LandTrail plots</name><Style id="plot"><IconStyle><color>ff2c37c4</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/paddle/red-circle.png</href></Icon></IconStyle></Style><Style id="mark"><IconStyle><color>ff008aff</color><Icon><href>http://maps.google.com/mapfiles/kml/paddle/orange-circle.png</href></Icon></IconStyle></Style><Style id="route"><LineStyle><color>ff00c4ff</color><width>5</width></LineStyle></Style>${body}</Document></kml>`}
 function gpx(p){const t=ms=>new Date(ms).toISOString();
-  const w=[p.lat!=null?`<wpt lat="${p.lat}" lon="${p.lng}"><name>${X(p.name)}</name></wpt>`:'',...p.routes.flatMap(r=>(r.marks||[]).map(m=>`<wpt lat="${m.lat}" lon="${m.lng}"><name>${X(m.note||'Landmark')}</name></wpt>`))].join('');
+  const w=[p.lat!=null?`<wpt lat="${p.lat}" lon="${p.lng}"><name>${X(p.name)}</name></wpt>`:'',...p.routes.flatMap(r=>r.marks.map(m=>`<wpt lat="${m.lat}" lon="${m.lng}"><name>${X(m.note||'Landmark')}</name></wpt>`))].join('');
   const tr=p.routes.filter(r=>r.points.length>1).map(r=>`<trk><name>${X(r.name)}</name><trkseg>${r.points.map(q=>`<trkpt lat="${q[0]}" lon="${q[1]}"><time>${t(q[2])}</time></trkpt>`).join('')}</trkseg></trk>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="LandTrail" xmlns="http://www.topografix.com/GPX/1/1">${w}${tr}</gpx>`}
 function stamp(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-async function menu(){let est='';try{const e=await navigator.storage.estimate();est=`Using ${(e.usage/1048576).toFixed(1)} MB on this phone.`}catch(x){}
-  openSheet(`<h3>LandTrail</h3><p>${plots.length} plot${plots.length===1?'':'s'}. ${est}</p>
-  <div class="row"><button class="btn pri wide" id="mBk">Back up everything</button><button class="btn wide" id="mRs">Restore a backup</button></div>
+async function backup(){toast('Preparing backup…');const images=[];
+  for(const p of plots){const ids=[...p.photos.map(x=>x.id),...p.routes.flatMap(r=>r.marks.map(m=>m.img).filter(Boolean))];
+    for(const id of ids){try{const v=await store.getImg(id);if(v)images.push({id,plotId:p.id,src:v.src})}catch(e){}}}
+  giveFile(`landtrail-backup-${stamp()}.json`,JSON.stringify({app:'LandTrail',v:2,at:Date.now(),plots,images}),'application/json')}
+async function restore(f){try{const d=JSON.parse(await f.text());const ps=Array.isArray(d)?d:d.plots;if(!Array.isArray(ps))throw new Error('Not a LandTrail backup');let n=0;
+  const imgs=Array.isArray(d.images)?d.images:[];
+  for(const q of ps){if(!q||typeof q.id!=='string')continue;const p=norm(Object.assign(newPlot(),q));
+    for(const ph of p.photos){if(ph.src){const s=ph.src;delete ph.src;if(!ph.id)ph.id=uid();imgs.push({id:ph.id,plotId:p.id,src:s});if(!ph.th){try{ph.th=shrink(await loadImg(s),160,.55)}catch(e){}}}}
+    p.routes.forEach(r=>r.marks.forEach(m=>{if(m.photo){m.img=uid();imgs.push({id:m.img,plotId:p.id,src:m.photo});m.th=m.th||m.photo;delete m.photo}}));
+    const ex=find(p.id);if(ex&&(ex.updated||0)>=(p.updated||0))continue;
+    for(const im of imgs.filter(x=>x.plotId===p.id))if(safeImg(im.src))await store.putImg({id:im.id,plotId:p.id,src:im.src});
+    await store.put(p);plots=plots.filter(x=>x.id!==p.id);plots.push(p);n++}
+  sortP();toast(`Restored ${n} plot${n===1?'':'s'}`);show(cur.v,cur.id)}catch(x){toast('Restore failed: '+x.message,5000)}}
+async function menu(){let est='';try{const e=await navigator.storage.estimate();est=` Using ${(e.usage/1048576).toFixed(1)} MB on this phone.`}catch(x){}
+  const acct=store.mode==='cloud'?`<p>Signed in as <b>${esc(me.email)}</b>. Plots sync to your team's Google cloud.</p><div class="row"><button class="btn wide" id="mTeam">Team</button><button class="btn wide" id="mOut">Sign out</button></div>`
+    :CFG?`<p>Plots are on this phone only.</p><div class="row"><button class="btn pri wide" id="mIn">Sign in to sync with your team</button></div>`:'';
+  openSheet(`<h3>LandTrail</h3><p>${plots.length} plot${plots.length===1?'':'s'}.${est}</p>${acct}
+  <div class="row"><button class="btn wide" id="mBk">Back up to a file</button><button class="btn wide" id="mRs">Restore a file</button></div>
   <div class="row"><button class="btn wide" id="mKml">All plots as KML</button><button class="btn wide" id="mHelp">How it works</button></div>
   <div class="row"><button class="btn wide" id="mX">Close</button></div>`);
   $('#mX').onclick=closeSheet;
-  $('#mBk').onclick=()=>{closeSheet();giveFile(`landtrail-backup-${stamp()}.json`,JSON.stringify({app:'LandTrail',v:1,at:Date.now(),plots}),'application/json')};
+  if($('#mTeam'))$('#mTeam').onclick=teamSheet;
+  if($('#mOut'))$('#mOut').onclick=signOutAll;
+  if($('#mIn'))$('#mIn').onclick=async()=>{closeSheet();await DB.kvDel('localOnly');store.stop();authView('loading');try{const u=await initCloud();if(u)await enterCloud(u);else authView('signin')}catch(e){authView('signin')}};
+  $('#mBk').onclick=()=>{closeSheet();backup()};
   $('#mRs').onclick=()=>{closeSheet();$('#restoreIn').value='';$('#restoreIn').click()};
   $('#mKml').onclick=()=>{closeSheet();giveFile(`landtrail-all-${stamp()}.kml`,kml(plots),'application/vnd.google-earth.kml+xml')};
   $('#mHelp').onclick=help}
 function help(){openSheet(`<div class="help"><h3>How it works</h3><ol>
   <li><b>Record a route</b> from the last place Google Maps can take you (a junction, a known building) to the land. Tap <b>+ Landmark</b> at turns and take photos.</li>
-  <li>Keep the app open with the screen on while recording. Phones stop GPS for web apps when you lock the screen or switch apps. Pause if you need to stop.</li>
+  <li>${NATIVE?'In this Android app, recording keeps going with the screen off or while you use other apps. A notification shows while it records. Tap Stop in LandTrail to end it.':'In the browser, keep the screen on and LandTrail in front while recording. Install the Android app to record with the screen off.'}</li>
   <li>Next time: <b>Google Maps to route start</b> gets you to where the recording began, then <b>Follow my route</b> shows the yellow trail and your blue dot the rest of the way.</li>
+  <li>When you are signed in, every plot, photo and route is saved to your team's Google cloud. Everyone on the team sees the same plots. Lose your phone? Install LandTrail, sign in with the same Google account, and it all comes back.</li>
   <li>To see every plot inside Google Maps: menu → <b>All plots as KML</b>. On a computer, open mymaps.google.com → Create a new map → Import → pick the file. It then appears in the Google Maps app under <b>Saved → Maps</b>.</li>
-  <li>Everything is stored on this phone only. Use <b>Back up everything</b> often and send the file to yourself on WhatsApp, email or Google Drive. Restore it on a new phone from the menu.</li>
-  <li>Map tiles you have viewed are kept for offline use. Open the plot on Wi‑Fi before a trip so its satellite view is saved.</li></ol>
+  <li>Map tiles you have viewed are kept for offline use. Open a plot on Wi‑Fi before a trip so its satellite view is saved.</li></ol>
   <div class="row"><button class="btn pri wide" id="hX">Got it</button></div></div>`);$('#hX').onclick=closeSheet}
 $('#menuBtn').onclick=()=>{if(rec.on||gd.on)return toast('Finish this route first');menu()};
-$('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const ps=Array.isArray(d)?d:d.plots;if(!Array.isArray(ps))throw new Error('Not a LandTrail backup');let n=0;
-  for(const q of ps){if(!q||typeof q.id!=='string')continue;const p=Object.assign(newPlot(),q);['photos','contacts','routes'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});const ex=find(p.id);if(ex&&ex.updated>=p.updated)continue;await DB.put(p);plots=plots.filter(x=>x.id!==p.id);plots.push(p);n++}
-  plots.sort((a,b)=>b.updated-a.updated);toast(`Restored ${n} plot${n===1?'':'s'}`);show(cur.v,cur.id)}catch(x){toast('Restore failed: '+x.message,5000)}});
+$('#restoreIn').addEventListener('change',e=>{const f=e.target.files[0];if(f)restore(f)});
+
+/* ---------- Google sign-in and team ---------- */
+const GLOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-3.9 7-9.7 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.7c-2 1.4-4.7 2.3-8.6 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+function authView(kind){
+  const box=$('#authBox');const local='<button class="btn ghost" id="auLocal">Use on this phone only</button>';
+  const txt={loading:`<h2>LandTrail</h2><p>Checking your account…</p>`,
+    signin:`<h2>Your land, on every phone</h2><p>Sign in with Google. Your team's plots, photos and routes are saved to the cloud, so a lost phone loses nothing.</p><button class="btn gbtn" id="auIn">${GLOGO} Sign in with Google</button>${local}`,
+    notmember:`<h2>Not on the team yet</h2><p>You are signed in as <b>${esc(me&&me.email)}</b>. Ask the team owner to add this email in LandTrail → menu → Team, then tap Try again.</p><button class="btn gbtn" id="auRetry">Try again</button><button class="btn ghost" id="auOut">Use a different Google account</button>${local}`,
+    offline:`<h2>No connection</h2><p>Connect to the internet once to sign in. After that, LandTrail works offline and syncs when you are back online.</p><button class="btn gbtn" id="auRetry">Try again</button>${local}`}[kind];
+  box.innerHTML=`<img src="icon-192.png" alt="">${txt}`;show('auth');
+  if($('#auIn'))$('#auIn').onclick=signIn;
+  if($('#auRetry'))$('#auRetry').onclick=async()=>{authView('loading');try{if(auth&&auth.currentUser)await enterCloud(auth.currentUser);else authView('signin')}catch(e){authView('offline')}};
+  if($('#auOut'))$('#auOut').onclick=async()=>{try{if(NATIVE)await plug('FirebaseAuthentication').signOut()}catch(e){}await fb.signOut(auth);me=null;authView('signin')};
+  if($('#auLocal'))$('#auLocal').onclick=async()=>{await DB.kvSet('localOnly',1);startStore(LocalStore)}}
+async function initCloud(){
+  if(!fb){fb=await import('./lib/firebase.js');const app=fb.initializeApp(CFG);
+    auth=NATIVE?fb.initializeAuth(app,{persistence:fb.indexedDBLocalPersistence}):fb.initializeAuth(app,{persistence:[fb.indexedDBLocalPersistence,fb.browserLocalPersistence],popupRedirectResolver:fb.browserPopupRedirectResolver});
+    db=fb.initializeFirestore(app,{localCache:fb.persistentLocalCache({tabManager:fb.persistentMultipleTabManager(),cacheSizeBytes:fb.CACHE_SIZE_UNLIMITED})})}
+  return new Promise(res=>{const off=fb.onAuthStateChanged(auth,u=>{off();res(u)})})}
+async function signIn(){try{
+    if(NATIVE){const r=await plug('FirebaseAuthentication').signInWithGoogle({skipNativeAuth:true});const tok=r&&r.credential&&r.credential.idToken;if(!tok)throw new Error('Google did not return a sign-in token');await fb.signInWithCredential(auth,fb.GoogleAuthProvider.credential(tok))}
+    else await fb.signInWithPopup(auth,new fb.GoogleAuthProvider());
+    authView('loading');await enterCloud(auth.currentUser)}
+  catch(e){const c=String(e.code||e.message||e);if(!/cancel|closed-by-user|popup-closed/i.test(c))toast('Sign-in failed: '+c,7000)}}
+async function getTeam(){const ref=fb.doc(db,'config','team');
+  try{const s=await withTimeout(fb.getDoc(ref),15000);if(s.exists())return s.data()}
+  catch(e){if(e.code==='unavailable'||e.message==='timeout')return'offline';if(e.code!=='permission-denied')throw e}
+  try{const t={owner:me.email,emails:[me.email]};await withTimeout(fb.setDoc(ref,t),15000);return t}catch(e){return e.message==='timeout'?'offline':null}}
+async function enterCloud(u){
+  me={email:String(u.email||'').toLowerCase(),name:u.displayName||u.email};
+  const t=await getTeam();
+  if(t==='offline'){if(await DB.kvGet('member')===me.email){team=null;startStore(CloudStore);return}authView('offline');return}
+  if(!t){authView('notmember');return}
+  team=t;await DB.kvSet('member',me.email);startStore(CloudStore);maybeUpload()}
+function startStore(s){store.stop();store=s;$('#sync').textContent='';s.start(onPlots);history.replaceState({v:'home'},'');booted=true;show('home');resumeCheck()}
+async function maybeUpload(){const local=await DB.all();if(!local.length||await DB.kvGet('uploaded:'+me.email))return;
+  openSheet(`<h3>Plots on this phone</h3><p>${local.length} plot${local.length===1?' was':'s were'} saved on this phone before you signed in. Add ${local.length===1?'it':'them'} to the team?</p><div class="row"><button class="btn wide" id="upN">Not now</button><button class="btn pri wide" id="upY">Add to team</button></div>`);
+  $('#upN').onclick=async()=>{closeSheet();await DB.kvSet('uploaded:'+me.email,'skip')};
+  $('#upY').onclick=async()=>{closeSheet();for(const p of local){for(const im of await DB.imgsOf(p.id))await CloudStore.putImg(im);await CloudStore.put(norm(p))}await DB.kvSet('uploaded:'+me.email,1);toast(`${local.length} plot${local.length===1?'':'s'} added to the team`)}}
+async function teamSheet(){
+  if(!team){try{const s=await fb.getDoc(fb.doc(db,'config','team'));team=s.data()}catch(e){return toast('Connect to the internet to see the team')}}
+  const own=team.owner===me.email;
+  openSheet(`<h3>Team</h3><p>Everyone here can see and edit every plot. They sign in with the Gmail listed.</p>${team.emails.map(e=>`<div class="person"><b>${esc(e)}</b>${e===team.owner?'<span class="role">Owner</span>':''}${own&&e!==team.owner?`<div class="acts"><button class="mini" data-rm="${esc(e)}">Remove</button></div>`:''}</div>`).join('')}
+  ${own?`<label class="f" for="tE">Add someone's Gmail</label><input id="tE" type="email" placeholder="name@gmail.com" autocapitalize="off"><div class="row"><button class="btn pri wide" id="tAdd">Add to team</button></div>`:'<p>Only the owner can add or remove people.</p>'}
+  <div class="row"><button class="btn wide" id="tX">Close</button></div>`);
+  $('#tX').onclick=closeSheet;
+  const upd=list=>{const t={owner:team.owner,emails:list};toast('Saving…');fb.setDoc(fb.doc(db,'config','team'),t).then(()=>{team=t;toast('Team updated');if(sheetOpen)teamSheet()}).catch(e=>toast('Could not update team: '+(e.code||e.message),6000))};
+  if(own){$('#tAdd').onclick=()=>{const v=$('#tE').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return toast('Enter a full email address');if(team.emails.includes(v))return toast('Already on the team');upd([...team.emails,v])};
+    sb.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const v=b.dataset.rm;if(await ask(`Remove ${v} from the team?`,'Remove',true))upd(team.emails.filter(x=>x!==v));else teamSheet()})}}
+async function signOutAll(){closeSheet();if(!(await ask('Sign out of LandTrail on this phone? Your plots stay safe in the cloud.','Sign out')))return;
+  store.stop();try{if(NATIVE)await plug('FirebaseAuthentication').signOut()}catch(e){}
+  try{await fb.signOut(auth)}catch(e){}try{await fb.terminate(db);await fb.clearIndexedDbPersistence(db)}catch(e){}
+  await DB.kvDel('member');location.reload()}
+
+/* ---------- old local data (version 1) moves photos into their own store ---------- */
+async function migrateV1(){const all=await DB.all();for(const p of all){let ch=false;norm(p);
+  for(const ph of p.photos){if(ph.src){if(!ph.id)ph.id=uid();await DB.imgPut({id:ph.id,plotId:p.id,src:ph.src});try{ph.th=shrink(await loadImg(ph.src),160,.55)}catch(e){}delete ph.src;ch=true}}
+  for(const r of p.routes)for(const m of r.marks){if(m.photo){m.img=uid();await DB.imgPut({id:m.img,plotId:p.id,src:m.photo});try{m.th=shrink(await loadImg(m.photo),160,.55)}catch(e){}delete m.photo;ch=true}}
+  if(ch)await DB.put(p)}}
+let resumeChecked=false;
+async function resumeCheck(){if(resumeChecked||rec.on)return;resumeChecked=true;try{const pend=await DB.kvGet('rec');if(pend&&pend.points&&pend.points.length){
+  openSheet(`<h3>Unfinished recording</h3><p>${fD(pend.dist||0)} · ${pend.points.length} points · started ${new Date(pend.t0).toLocaleString()}</p><div class="row"><button class="btn danger wide" id="uD">Discard</button><button class="btn pri wide" id="uR">Resume it</button></div>`);
+  $('#uD').onclick=async()=>{closeSheet();await DB.kvDel('rec')};
+  $('#uR').onclick=()=>{closeSheet();startRec(pend.plotId||null,{points:pend.points,marks:pend.marks||[],dist:pend.dist||0,t0:pend.t0||Date.now(),pausedMs:pend.pausedMs||0})}}}catch(e){}}
 
 /* ---------- start ---------- */
 (async()=>{
   initMap();
-  try{await DB.open();plots=(await DB.all()).sort((a,b)=>b.updated-a.updated)}catch(e){toast('Storage is unavailable here: '+e.message,6000)}
-  history.replaceState({v:'home'},'');show('home');
+  try{await DB.open();await migrateV1()}catch(e){toast('Storage is unavailable here: '+e.message,6000)}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-  if(!window.isSecureContext)toast('Open this app from an https address so GPS works',6000);
-  try{const pend=await DB.kvGet('rec');if(pend&&pend.points&&pend.points.length){
-    openSheet(`<h3>Unfinished recording</h3><p>${fD(pend.dist||0)} · ${pend.points.length} points · started ${new Date(pend.t0).toLocaleString()}</p><div class="row"><button class="btn danger wide" id="uD">Discard</button><button class="btn pri wide" id="uR">Resume it</button></div>`);
-    $('#uD').onclick=async()=>{closeSheet();await DB.kvDel('rec')};
-    $('#uR').onclick=()=>{closeSheet();startRec(pend.plotId||null,{points:pend.points,marks:pend.marks||[],dist:pend.dist||0,t0:pend.t0||Date.now(),pausedMs:pend.pausedMs||0})}}}catch(e){}
+  if(!NATIVE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(!NATIVE&&!window.isSecureContext)toast('Open this app from an https address so GPS works',6000);
+  history.replaceState({v:'home'},'');
+  if(CFG&&!(await DB.kvGet('localOnly').catch(()=>null))){
+    authView('loading');
+    try{const u=await initCloud();if(u)await enterCloud(u);else authView('signin')}
+    catch(e){toast('Could not reach the cloud: '+(e.code||e.message),6000);authView('signin')}
+  }else startStore(LocalStore);
 })();
 }
 </script>

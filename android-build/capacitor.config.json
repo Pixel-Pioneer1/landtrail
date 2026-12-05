@@ -1,0 +1,14 @@
+{
+  "appId": "com.talelibrary.landtrail",
+  "appName": "LandTrail",
+  "webDir": "www",
+  "android": {
+    "useLegacyBridge": true
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
+  }
+}
