@@ -3,142 +3,217 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#173a2e">
+<meta name="theme-color" content="#12352A">
+<meta name="color-scheme" content="light dark">
 <title>LandTrail</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preload" href="lib/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
 <style>
-/* VOICE: field tool, plain and sure. IDEA: a surveyor's field book with a map on top.
-   PICTURE: satellite map of the land with the walked trail in high-vis yellow.
-   COLOUR/TYPE: deep bush green, white, high-vis yellow trail, orange landmarks; system sans for offline.
-   LAYOUT: map top, field-book sections below; full-screen map while recording. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1513);--card:light-dark(#f2f5f2,#18211d);--line:light-dark(#dbe2dc,#2b3631);--ink:light-dark(#13201a,#e8efe9);--mute:light-dark(#56675e,#9aaba2);--pri:#1d5a43;--top:#173a2e;--acc:#ff8a00;--trail:#ffc400;--bad:#c4372c}
+/* LandTrail — "the surveyor's field book".
+   Colour: bush green (ground), laterite (beacons), hi-vis yellow (trail + record), you-blue (live position).
+   Type: Archivo, one family; condensed heavy for names and numbers, normal width for reading.
+   The one loud thing: the hi-vis trail and the recording counter. Everything else stays quiet. */
+@font-face{font-family:Archivo;font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(lib/fonts/archivo-latin-wdth-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Archivo;font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(lib/fonts/archivo-latin-ext-wdth-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{color-scheme:light dark;
+  --bush:#12352A;--bush-2:#1D4B3B;--laterite:#A8411D;--hv:#FFC21A;--hv-ink:#1E1600;--you:#2F6FE4;--danger:light-dark(#B3261E,#FF8A80);
+  --bg:light-dark(#F2F4EF,#0C1310);--panel:light-dark(#FFFFFF,#131D18);--soft:light-dark(#E7ECE5,#1B2721);
+  --line:light-dark(#D6DDD5,#26332C);--ink:light-dark(#10211A,#E5EDE7);--mute:light-dark(#56685E,#93A69B)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-stretch:100%;overflow-x:clip;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-.top{background:var(--top);color:#fff;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;min-height:56px;flex:none;position:relative;z-index:1000}
-.top h1{font-size:19px;margin:0 4px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
-.ib{background:none;border:0;color:#fff;min-width:44px;height:44px;border-radius:10px;font-size:22px;cursor:pointer}
-.ib:focus-visible,.btn:focus-visible,.mini:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.recdot{display:none;align-items:center;gap:6px;font-size:13px;font-weight:600;background:var(--bad);padding:4px 10px;border-radius:99px}
+.top{background:var(--bush);color:#fff;display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 4px) 6px 4px;min-height:56px;flex:none;position:relative;z-index:1000}
+.top h1{font-size:23px;line-height:1;margin:0 6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-stretch:72%;font-weight:800}
+.ib{background:none;border:0;color:#fff;min-width:44px;height:44px;border-radius:12px;font-size:22px;cursor:pointer;display:grid;place-items:center}
+.ib svg{width:24px;height:24px}
+:focus-visible{outline:3px solid var(--hv);outline-offset:2px}
+.sync{display:flex;align-items:center;gap:6px;font-size:13px;color:#cfe0d6;white-space:nowrap}
+.sync:empty{display:none}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dot,#7fd19b)}
+.recdot{display:none;align-items:center;gap:6px;font-size:13px;font-weight:700;background:var(--hv);color:var(--hv-ink);padding:5px 10px;border-radius:99px}
 .recdot.on{display:flex}
-.recdot::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:bl 1s infinite}
-.sync{font-size:12px;opacity:.8;white-space:nowrap}
-@keyframes bl{50%{opacity:.2}}
+.recdot::before{content:"";width:8px;height:8px;border-radius:50%;background:#C0281A;animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.25}}
 </style>
 <header class="top">
-  <button class="ib" id="back" aria-label="Back" hidden>&#8592;</button>
+  <button class="ib" id="back" aria-label="Back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
   <h1 id="title">LandTrail</h1>
   <span class="sync" id="sync"></span>
-  <span class="recdot" id="recdot">REC</span>
-  <button class="ib" id="menuBtn" aria-label="Menu">&#8943;</button>
+  <span class="recdot" id="recdot">Recording</span>
+  <button class="ib" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
 </header>
 
 <style>
 main{flex:1;position:relative;overflow:hidden}
-.view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.view{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain}
 .view.full{display:flex;flex-direction:column;overflow:hidden}
 .view[hidden]{display:none}
-.mapslot{height:44vh;min-height:250px;position:relative;background:#2a3a33}
+.mapslot{height:46vh;min-height:250px;position:relative;background:#22352c}
 .grow{flex:1;height:auto;min-height:0}
 #mapwrap{position:absolute;inset:0}
-#map{position:absolute!important;inset:0;background:#2a3a33}
-.locate{position:absolute;right:10px;bottom:24px;z-index:900;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#173a2e;box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:22px;cursor:pointer}
-.pad{padding:16px max(4vw,14px) calc(40px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+#map{position:absolute!important;inset:0;background:#22352c;font-family:Archivo,system-ui,sans-serif}
+.locate{position:absolute;right:12px;bottom:34px;z-index:900;width:48px;height:48px;border-radius:14px;border:0;background:var(--panel);color:var(--you);box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;display:grid;place-items:center}
+.locate svg{width:24px;height:24px}
+.leaflet-bar a{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.leaflet-control-layers{background:var(--panel);color:var(--ink);border-radius:12px!important}
+.leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.7)!important}
+.pad{padding:18px max(4vw,16px) calc(48px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;text-decoration:none;cursor:pointer;text-align:center;line-height:1.2}
-.btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
-.btn.rec{background:var(--bad);color:#fff;border-color:var(--bad)}
-.btn.danger{color:var(--bad)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;font-stretch:90%;font-size:16px;text-decoration:none;cursor:pointer;text-align:center;line-height:1.15;color:var(--ink)}
+.btn svg{width:20px;height:20px;flex:none}
+.btn.pri{background:light-dark(var(--bush),#246B52);color:#fff;border-color:light-dark(var(--bush),#246B52)}
+.btn.hv{background:var(--hv);color:var(--hv-ink);border-color:var(--hv)}
+.btn.danger{color:var(--danger);border-color:transparent;background:transparent}
+.btn.red{background:var(--danger);border-color:var(--danger);color:#fff}
 .btn.wide{flex:1 1 140px}
-.mini{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
-h2{font-size:18px;margin:28px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.pname{font-size:28px;line-height:1.1;margin:4px 0 2px;letter-spacing:-.02em}
-.sub{color:var(--mute);margin:0 0 14px;font-size:14px}
-.empty{color:var(--mute);margin:4px 0;font-size:15px}
-input[type=search],input[type=text],input[type=tel],input[type=email],input:not([type]),select,textarea{width:100%;font-size:16px;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.5}
+.mini{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);font-size:14px;font-weight:700;font-stretch:90%;text-decoration:none;cursor:pointer;color:var(--ink);white-space:nowrap}
+input[type=search],input[type=text],input[type=tel],input[type=email],input[type=date],input:not([type]),select,textarea{width:100%;font-size:16px;padding:12px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
+input:focus,select:focus,textarea:focus{border-color:var(--bush-2);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--hv) 55%,transparent)}
 textarea{resize:vertical}
-label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12px 0 4px}
-.chk{display:flex;gap:10px;align-items:center;margin:14px 0;font-size:15px}
-.chk input{width:22px;height:22px}
+label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:14px 0 5px}
+.chk{display:flex;gap:12px;align-items:center;margin:10px 0;font-size:16px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--bush-2);flex:none}
+.hint{color:var(--mute);font-size:15px;margin:4px 0 12px}
 </style>
 <main>
 <style>
-#v-auth{background:var(--top);color:#fff}
-.auth{display:flex;flex-direction:column;justify-content:center;min-height:100%;max-width:460px}
-.auth img{width:96px;height:96px;border-radius:22px;margin-bottom:18px}
-.auth h2{font-size:30px;line-height:1.1;margin:0 0 10px;display:block}
-.auth p{color:#cfe0d6;margin:0 0 18px}
+#v-auth{background:var(--bush);color:#fff}
+.auth{display:flex;flex-direction:column;justify-content:center;min-height:100%;max-width:480px}
+.auth svg.art{width:100%;max-width:340px;height:auto;margin:0 0 22px -6px}
+.auth h2{font-size:clamp(40px,11vw,58px);line-height:.95;margin:0 0 14px;font-stretch:68%;font-weight:850}
+.auth p{color:#cfe0d6;margin:0 0 22px;font-size:17px;max-width:36ch}
 .auth .btn{width:100%;margin-top:10px}
 .auth .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
 .gbtn{background:#fff;color:#1f1f1f;border-color:#fff}
-.gbtn svg{width:20px;height:20px}
 </style>
 <section class="view" id="v-auth" hidden><div class="pad auth" id="authBox"></div></section>
 
+<style>
+.home-map{height:52vh}
+.home-map .leaflet-bottom{bottom:22px}
+.book{position:relative;margin-top:-22px;background:var(--bg);border-radius:22px 22px 0 0;z-index:500;min-height:50vh}
+.book .pad{padding-top:10px}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 14px}
+.bk-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:24px 0 10px}
+.bk-head h2{font-size:28px;line-height:1;margin:0;font-stretch:72%;font-weight:800}
+.bk-head select{width:auto;padding:8px 10px;font-size:14px;border-radius:10px}
+.plots{list-style:none;margin:6px 0 0;padding:0}
+.prow{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;padding:12px 2px;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;color:var(--ink)}
+.plots li:last-child .prow{border-bottom:0}
+.thumb{width:60px;height:60px;border-radius:12px;object-fit:cover;display:block;background:var(--soft)}
+.thumb.none{display:grid;place-items:center;color:var(--mute)}
+.thumb.none svg{width:26px;height:26px}
+.prow b{display:block;font-size:20px;line-height:1.1;font-stretch:76%;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .ps{display:block;color:var(--mute);font-size:14px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .pd{font-size:20px;font-stretch:72%;font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.prow .pd small{display:block;font-size:12px;font-stretch:100%;font-weight:500;color:var(--mute)}
+.flag{display:inline-block;font-size:12px;font-weight:700;font-stretch:100%;padding:1px 8px;border-radius:99px;background:var(--hv);color:var(--hv-ink);margin-left:6px;vertical-align:2px}
+.empty-state{padding:22px 0 10px}
+.empty-state h3{font-size:30px;line-height:1;margin:0 0 8px;font-stretch:72%;font-weight:800}
+.empty-state p{color:var(--mute);margin:0;max-width:42ch}
+</style>
 <section class="view" id="v-home" hidden>
-  <div class="mapslot" id="homeMap"></div>
-  <div class="pad">
+  <div class="mapslot home-map" id="homeMap"></div>
+  <div class="book"><div class="pad">
+    <div class="grab" aria-hidden="true"></div>
     <div class="row">
-      <button class="btn rec wide" data-act="rec">&#9679; Record a route</button>
-      <button class="btn pri wide" data-act="new">+ New plot</button>
+      <button class="btn hv wide" data-act="rec"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg>Record a route</button>
+      <button class="btn pri wide" data-act="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New plot</button>
     </div>
-    <input id="q" type="search" placeholder="Search plots, people, numbers, notes" style="margin-top:14px" aria-label="Search">
-    <div id="list"></div>
-  </div>
+    <div class="bk-head"><h2 id="bkTitle">Your plots</h2><select id="sortSel" aria-label="Sort plots"><option value="recent">Recently changed</option><option value="near">Nearest first</option><option value="name">Name</option></select></div>
+    <input id="q" type="search" placeholder="Search names, people, phone numbers, notes" aria-label="Search plots">
+    <ul class="plots" id="list"></ul>
+  </div></div>
 </section>
 
 <style>
-.card{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px;margin-top:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer}
-.card img,.card .noimg{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none;background:linear-gradient(135deg,#3d6b4f,#8a6a3a)}
-.card b{display:block;font-size:17px;line-height:1.2}
-.card span{display:block;color:var(--mute);font-size:13px;margin-top:3px}
-.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--acc);color:#1b1200;margin-left:6px;vertical-align:middle}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
-.ph{padding:0;border:0;border-radius:10px;overflow:hidden;aspect-ratio:1;cursor:pointer;background:var(--card)}
+.tblock{padding-top:20px}
+.tblock h2{font-size:clamp(32px,9vw,46px);line-height:.98;margin:0;font-stretch:68%;font-weight:850;overflow-wrap:anywhere}
+.coord{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+.coord .mini{min-height:32px;font-size:13px}
+.byline{color:var(--mute);font-size:13px;margin:6px 0 0}
+.go{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0 10px}
+.go:empty{display:none}
+.go .btn{min-height:56px;font-size:17px}
+.go .btn:only-child{grid-column:1/-1}
+.tools{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.tools::-webkit-scrollbar{display:none}
+.tools .mini{flex:none}
+.sec{margin-top:34px}
+.sec>h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:25px;line-height:1;margin:0 0 12px;font-stretch:72%;font-weight:800}
+.sec>h3 .mini{font-stretch:90%;font-size:14px;line-height:1}
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin}
+.ph{flex:none;width:132px;height:132px;padding:0;border:0;border-radius:14px;overflow:hidden;cursor:pointer;background:var(--soft);scroll-snap-align:start}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.person,.route{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;background:var(--card)}
-.person b,.route b{font-size:16px}
+.addph{display:grid;place-items:center;color:var(--mute);border:2px dashed var(--line);background:none;font-weight:700;font-size:14px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.steps li:last-child{border-bottom:0}
+.steps .n{width:30px;height:30px;border-radius:50%;background:var(--hv);color:var(--hv-ink);display:grid;place-items:center;font-weight:800;font-stretch:80%}
+.steps .n.end{background:var(--laterite);border:3px solid var(--panel);outline:1.5px solid var(--laterite);border-radius:4px;transform:rotate(45deg) scale(.78)}
+.steps small{display:block;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.steps img{display:block;width:96px;height:72px;object-fit:cover;border-radius:8px;margin-top:6px}
+.person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.person:last-of-type{border-bottom:0}
+.person b{font-size:17px}
 .person .role{display:block;color:var(--mute);font-size:14px}
-.num{display:block;font-variant-numeric:tabular-nums;font-size:16px;margin-top:2px;white-space:nowrap}
-.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.route .meta{color:var(--mute);font-size:14px;white-space:normal}
-.route ol{margin:10px 0 0;padding-left:22px}
-.route li{margin:4px 0}
-.route li small{color:var(--mute);white-space:nowrap}
+.person .num{display:block;font-variant-numeric:tabular-nums;white-space:nowrap}
+.person .acts{display:flex;gap:6px;grid-column:1/-1;flex-wrap:wrap}
+.area{background:var(--bush);color:#fff;border-radius:18px;padding:16px 18px;margin-bottom:12px}
+.area b{display:block;font-size:46px;line-height:1;font-stretch:64%;font-weight:850;font-variant-numeric:tabular-nums}
+.area span{display:block;color:#cfe0d6;font-size:15px;margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.two .full{grid-column:1/-1}
+.docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 16px;margin-top:2px}
+.route{padding:12px 0;border-bottom:1px solid var(--line)}
+.route:last-of-type{border-bottom:0}
+.route b{font-size:18px;font-stretch:80%;font-weight:800}
+.route .meta{color:var(--mute);font-size:14px}
+.route .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ghostlist{color:var(--mute);font-size:15px;margin:0}
+.cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cbar span{flex:1;color:var(--mute);font-size:15px}
 </style>
 <section class="view" id="v-plot" hidden></section>
 
 <style>
-.panel{flex:none;background:var(--bg);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
-.stats b{display:block;font-size:clamp(20px,6vw,28px);font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
-.stats span{font-size:12px;color:var(--mute)}
-.msg{margin:10px 0;font-size:14px;color:var(--mute);text-align:center;min-height:1.5em}
-.msg.warn{color:var(--bad);font-weight:600}
+.panel{flex:none;background:var(--bush);color:#fff;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+.counter{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+.counter b{display:block;font-variant-numeric:tabular-nums;line-height:.9;white-space:nowrap;font-stretch:62%;font-weight:850}
+.counter .big b{font-size:clamp(46px,15vw,72px);color:var(--hv)}
+.counter .sm b{font-size:clamp(24px,7vw,32px)}
+.counter span{display:block;font-size:13px;color:#cfe0d6;margin-top:6px}
+.msg{margin:12px 0;font-size:15px;color:#cfe0d6;min-height:1.5em}
+.msg.warn{color:var(--hv);font-weight:700}
+.panel .btn{border-color:rgba(255,255,255,.28);background:transparent;color:#fff}
+.panel .btn.hv{background:var(--hv);color:var(--hv-ink);border-color:var(--hv)}
 </style>
 <section class="view full" id="v-rec" hidden>
   <div class="mapslot grow" id="recMap"></div>
   <div class="panel">
-    <div class="stats">
-      <div><b id="rDist">0 m</b><span>distance</span></div>
-      <div><b id="rTime">0:00</b><span>time</span></div>
-      <div><b id="rAcc">&ndash;</b><span>GPS accuracy</span></div>
+    <div class="counter">
+      <div class="big"><b id="rDist">0 m</b><span>covered</span></div>
+      <div class="sm"><b id="rTime">0:00</b><span>time</span></div>
+      <div class="sm"><b id="rAcc">&ndash;</b><span>GPS accuracy</span></div>
     </div>
     <p class="msg" id="rMsg">Getting a GPS fix&hellip;</p>
     <div class="row">
-      <button class="btn wide" data-act="mark">+ Landmark</button>
+      <button class="btn wide" data-act="mark">Add landmark</button>
       <button class="btn wide" data-act="pause" id="rPause">Pause</button>
-      <button class="btn rec wide" data-act="stop">Stop</button>
+      <button class="btn hv wide" data-act="stop">Stop</button>
     </div>
   </div>
 </section>
@@ -146,43 +221,59 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12
 <section class="view full" id="v-go" hidden>
   <div class="mapslot grow" id="goMap"></div>
   <div class="panel">
-    <div class="stats">
-      <div><b id="gLeft">&ndash;</b><span>left on route</span></div>
-      <div><b id="gOff">&ndash;</b><span>off route</span></div>
-      <div><b id="gAcc">&ndash;</b><span>GPS accuracy</span></div>
+    <div class="counter">
+      <div class="big"><b id="gLeft">&ndash;</b><span>left on the route</span></div>
+      <div class="sm"><b id="gOff">&ndash;</b><span>off route</span></div>
+      <div class="sm"><b id="gAcc">&ndash;</b><span>GPS accuracy</span></div>
     </div>
     <p class="msg" id="gMsg">Getting a GPS fix&hellip;</p>
     <div class="row">
-      <a class="btn wide" id="gStart" target="_blank" rel="noopener">Google Maps to start</a>
-      <button class="btn pri wide" data-act="exitGo">Done</button>
+      <a class="btn wide" id="gStart" target="_blank" rel="noopener">Google Maps to the start</a>
+      <button class="btn hv wide" data-act="exitGo">Done</button>
     </div>
   </div>
 </section>
 </main>
 
 <style>
-.sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
-.sheet[hidden]{display:none}
-.sheet>div{background:var(--bg);width:100%;max-width:620px;max-height:90vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
-.sheet h3{margin:0 0 6px;font-size:20px}
-.sheet p{margin:6px 0;color:var(--mute);font-size:15px}
-.sheet .row{margin-top:16px}
-.sheet .big{width:100%;border-radius:12px;display:block;margin:8px 0;min-height:120px;background:var(--card)}
-.prev{max-width:140px;border-radius:10px;margin-top:8px;display:block}
-.toast{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:3000;background:#13201a;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:90vw;box-shadow:0 4px 18px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s}
-.toast.on{opacity:1}
-.help ol{padding-left:20px}.help li{margin:6px 0}
-.arw i{display:block;width:16px;height:16px;background:#13201a;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%);border-radius:2px}
-.lbl{background:rgba(19,32,26,.85);color:#fff;border:0;border-radius:6px;font-weight:700;font-size:12px;box-shadow:none}
-.lbl::before{display:none}
+dialog.sheet{margin:auto auto 0;width:min(100%,640px);max-width:100%;max-height:90dvh;border:0;padding:0;border-radius:22px 22px 0 0;background:var(--panel);color:var(--ink);overflow:auto;overscroll-behavior:contain;
+  transform:translateY(100%);transition-property:transform,display,overlay;transition-duration:.24s;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+dialog.sheet{transition-behavior:allow-discrete}
+dialog.sheet[open]{transform:translateY(0)}
+@starting-style{dialog.sheet[open]{transform:translateY(100%)}}
+dialog.sheet::backdrop{background:rgb(6 18 13/0);transition-property:background-color,display,overlay;transition-duration:.24s}
+dialog.sheet::backdrop{transition-behavior:allow-discrete}
+dialog.sheet[open]::backdrop{background:rgb(6 18 13/.55)}
+@starting-style{dialog.sheet[open]::backdrop{background:rgb(6 18 13/0)}}
+.sb{padding:12px 18px calc(20px + env(safe-area-inset-bottom))}
+.sb::before{content:"";display:block;width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 14px}
+.sb h3{margin:0 0 6px;font-size:28px;line-height:1.02;font-stretch:72%;font-weight:800}
+.sb p{margin:6px 0;color:var(--mute);font-size:15px}
+.sb .row{margin-top:18px}
+.sb .big{width:100%;border-radius:14px;display:block;margin:4px 0 8px;min-height:160px;background:var(--soft);object-fit:contain;max-height:60dvh}
+.prev{max-width:150px;border-radius:12px;margin-top:10px;display:block}
+.toast{position:fixed;inset:auto auto auto 50%;top:calc(68px + env(safe-area-inset-top));translate:-50% 0;margin:0;border:0;z-index:3000;background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;max-width:min(90vw,520px);width:max-content;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.toast:not(:popover-open):not(.on){display:none}
+.help ol{padding-left:22px}.help li{margin:8px 0}
+.menu-acct{background:var(--soft);border-radius:14px;padding:12px 14px;margin:12px 0 10px}
+.menu-acct b{display:block;overflow-wrap:anywhere}
+/* map marks */
+.bcn{position:relative;width:18px;height:18px}
+.bcn i{position:absolute;inset:1px;background:var(--laterite);border:3px solid #fff;transform:rotate(45deg);box-shadow:0 1px 6px rgba(0,0,0,.55);border-radius:3px}
+.bcn b{position:absolute;top:22px;left:50%;translate:-50% 0;white-space:nowrap;font:800 14px/1.05 Archivo,system-ui,sans-serif;font-stretch:75%;color:#fff;text-shadow:0 0 3px #000,0 0 8px #000,0 1px 2px #000}
+.lm{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hv);color:var(--hv-ink);border:2px solid #10211A;font:800 13px/1 Archivo,system-ui,sans-serif;font-stretch:80%}
+.st{display:inline-block;padding:3px 8px;border-radius:99px;background:var(--you);color:#fff;border:2px solid #fff;font:800 12px/1 Archivo,system-ui,sans-serif;font-stretch:85%;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4)}
+.cnr{width:12px;height:12px;background:#fff;border:3px solid var(--laterite);border-radius:2px}
+.arw i{display:block;width:16px;height:16px;background:#10211A;clip-path:polygon(50% 0,100% 100%,50% 72%,0 100%)}
+.leaflet-popup-content{font:15px/1.4 Archivo,system-ui,sans-serif}
 .leaflet-popup-content img{max-width:200px;border-radius:8px;display:block;margin-top:6px}
 </style>
-<div class="sheet" id="sheet" hidden><div id="sheetBody" role="dialog" aria-modal="true"></div></div>
-<div class="toast" id="toast" role="status"></div>
+<dialog class="sheet" id="sheet" closedby="any"><div class="sb" id="sheetBody"></div></dialog>
+<div class="toast" id="toast" popover="manual" role="status"></div>
 <input type="file" id="photoIn" accept="image/*" multiple hidden>
 <input type="file" id="restoreIn" accept=".json,application/json" hidden>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="lib/leaflet/leaflet.js"></script>
 <script src="lib/capacitor.js"></script>
 <script src="firebase-config.js"></script>
 <script type="module">
@@ -190,12 +281,18 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const MAXACC=40;
+const MAXACC=40, PLOT_M2=464.5152, ACRE_M2=4046.856;
 const capX=window.capacitorExports;
 const NATIVE=!!(capX&&capX.Capacitor&&capX.Capacitor.isNativePlatform&&capX.Capacitor.isNativePlatform());
 const plug=n=>NATIVE?capX.registerPlugin(n):null;
 const CFG=window.LT_FIREBASE&&window.LT_FIREBASE.apiKey?window.LT_FIREBASE:null;
 let fb=null,db=null,auth=null,me=null,team=null,booted=false;
+const IC={
+  nav:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 19-8-4.5L4 21z"/></svg>',
+  trail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c3-1 2-5 6-6s3-5 7-6"/><circle cx="18.5" cy="5.5" r="2"/></svg>',
+  locate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+  land:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l5-9 4 5 3-3 6 7z"/></svg>'
+};
 
 /* ---------- this phone's storage (IndexedDB) ---------- */
 const DB={db:null,
@@ -214,12 +311,12 @@ const DB={db:null,
 };
 let plots=[];
 const find=id=>plots.find(p=>p.id===id);
-const norm=p=>{['photos','contacts','routes'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});p.routes.forEach(r=>{if(!Array.isArray(r.points))r.points=[];if(!Array.isArray(r.marks))r.marks=[]});return p};
-const newPlot=name=>({id:uid(),name:name||'Untitled plot',notes:'',lat:null,lng:null,photos:[],contacts:[],routes:[],created:Date.now(),updated:Date.now()});
-const sortP=()=>plots.sort((a,b)=>(b.updated||0)-(a.updated||0));
+const norm=p=>{['photos','contacts','routes','corners'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});if(!p.docs||typeof p.docs!=='object')p.docs={};p.routes.forEach(r=>{if(!Array.isArray(r.points))r.points=[];if(!Array.isArray(r.marks))r.marks=[]});return p};
+const newPlot=name=>norm({id:uid(),name:name||'Untitled plot',notes:'',lat:null,lng:null,created:Date.now(),updated:Date.now()});
 
 /* ---------- where plots live: this phone, or the shared team cloud ---------- */
 const imgCache=new Map();
+const setSync=(t,c)=>{const s=$('#sync');s.textContent=t;s.style.setProperty('--dot',c||'#7fd19b')};
 const LocalStore={mode:'local',
   async start(cb){cb((await DB.all()).map(norm))},stop(){},
   put(p){return DB.put(p)},
@@ -228,7 +325,7 @@ const LocalStore={mode:'local',
 const CloudStore={mode:'cloud',unsub:null,
   start(cb){this.unsub=fb.onSnapshot(fb.collection(db,'plots'),{includeMetadataChanges:true},s=>{
       const l=[];s.forEach(d=>{const x=d.data();try{const p=norm(JSON.parse(x.data));p.id=d.id;l.push(p)}catch(e){}});
-      $('#sync').textContent=s.metadata.hasPendingWrites?'Saving…':s.metadata.fromCache?'Offline':'Synced';cb(l)},
+      if(s.metadata.hasPendingWrites)setSync('Saving','#FFC21A');else if(s.metadata.fromCache)setSync('Offline','#9aa59f');else setSync('Synced');cb(l)},
     e=>toast('Sync problem: '+(e.code||e.message),6000))},
   stop(){if(this.unsub)this.unsub();this.unsub=null},
   put(p){const s=JSON.stringify(p);if(s.length>950000){toast('This plot is too big to sync. Delete an old route from it.',7000);return Promise.reject(new Error('too large'))}
@@ -240,22 +337,26 @@ const CloudStore={mode:'cloud',unsub:null,
   delImg(id){imgCache.delete(id);fb.deleteDoc(fb.doc(db,'images',id)).catch(()=>{});return Promise.resolve()}};
 let store=LocalStore;
 async function save(p){p.updated=Date.now();if(me)p.by=me.email;try{await store.put(p)}catch(e){if(store.mode==='local')toast('Could not save: '+e.message);throw e}
-  const i=plots.findIndex(x=>x.id===p.id);if(i<0)plots.push(p);else plots[i]=p;sortP()}
+  const i=plots.findIndex(x=>x.id===p.id);if(i<0)plots.push(p);else plots[i]=p}
 
 /* ---------- helpers ---------- */
 function hav(a,b){const R=6371000,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r;const x=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(x)))}
 function bearing(a,b){const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return(Math.atan2(y,x)/r+360)%360}
+function areaM2(c){if(c.length<3)return 0;const R=6371008.8,k=Math.PI/180,lat0=c.reduce((s,p)=>s+p[0],0)/c.length*k;const xy=c.map(p=>[p[1]*k*R*Math.cos(lat0),p[0]*k*R]);let a=0;for(let i=0;i<xy.length;i++){const[x1,y1]=xy[i],[x2,y2]=xy[(i+1)%xy.length];a+=x1*y2-x2*y1}return Math.abs(a)/2}
+const perim=c=>c.length<2?0:c.reduce((s,p,i)=>s+hav(p,c[(i+1)%c.length]),0);
 const fD=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?2:1)+' km';
 const fT=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const fDate=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const fN=(n,d=0)=>n.toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
 const gdir=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
 const gpin=(la,lo)=>`https://www.google.com/maps/search/?api=1&query=${(+la).toFixed(6)},${(+lo).toFixed(6)}`;
 const telOf=p=>String(p||'').replace(/[^\d+]/g,'');
 const waOf=p=>{let d=String(p||'').replace(/\D/g,'');if(d.startsWith('0'))d='234'+d.slice(1);return d};
-function toast(t,ms=3200){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),ms)}
+const toastEl=$('#toast');
+function toast(t,ms=3200){toastEl.textContent=t;try{if(toastEl.matches(':popover-open'))toastEl.hidePopover();toastEl.showPopover()}catch(e){toastEl.classList.add('on')}clearTimeout(toast.h);toast.h=setTimeout(()=>{try{toastEl.hidePopover()}catch(e){}toastEl.classList.remove('on')},ms)}
 function loadImg(src){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=()=>rej(new Error('Could not read that image'));img.src=src})}
 function shrink(img,max,q){const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
-async function photoFrom(file){const url=URL.createObjectURL(file);try{const img=await loadImg(url);return{src:shrink(img,1280,.72),th:shrink(img,160,.55)}}finally{URL.revokeObjectURL(url)}}
+async function photoFrom(file){const url=URL.createObjectURL(file);try{const img=await loadImg(url);return{src:shrink(img,1280,.72),th:shrink(img,200,.6)}}finally{URL.revokeObjectURL(url)}}
 const safeImg=s=>typeof s==='string'&&s.startsWith('data:image/')?s:'';
 const slug=s=>String(s||'plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'plot';
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
@@ -263,21 +364,24 @@ async function giveFile(name,text,mime){
   if(NATIVE){try{const r=await plug('Filesystem').writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});await plug('Share').share({title:name,files:[r.uri],dialogTitle:'Save or send '+name})}catch(e){if(!/cancel/i.test(e.message||''))toast('Could not share: '+(e.message||e),5000)}return}
   const blob=new Blob([text],{type:mime});try{const f=new File([blob],name,{type:mime});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);toast('Saved to Downloads: '+name)}
-/* fill <img data-img> with full photos from storage */
+async function copyText(t,done='Copied'){try{await navigator.clipboard.writeText(t);toast(done)}catch(e){prompt2('Copy this',t,'','Done')}}
 function hydrate(root){root.querySelectorAll('img[data-img]').forEach(el=>{const id=el.dataset.img;el.removeAttribute('data-img');store.getImg(id).then(v=>{if(v&&safeImg(v.src))el.src=v.src}).catch(()=>{})})}
 
-/* ---------- sheet (dialogs) ---------- */
-let sheetOpen=false;
-const sheet=$('#sheet'),sb=$('#sheetBody');
-function openSheet(html){sb.innerHTML=html;sheet.hidden=false;sheetOpen=true;return sb}
-function closeSheet(){sheet.hidden=true;sb.innerHTML='';sheetOpen=false}
-sheet.addEventListener('click',e=>{if(e.target===sheet&&!sheet.dataset.lock)closeSheet()});
-function ask(msg,ok='OK',danger=false){return new Promise(res=>{openSheet(`<h3>${esc(msg)}</h3><div class="row"><button class="btn wide" id="aNo">Cancel</button><button class="btn wide ${danger?'rec':'pri'}" id="aYes">${esc(ok)}</button></div>`);$('#aNo').onclick=()=>{closeSheet();res(false)};$('#aYes').onclick=()=>{closeSheet();res(true)}})}
-function prompt2(title,val='',ph=''){return new Promise(res=>{openSheet(`<h3>${esc(title)}</h3><input id="pIn" value="${esc(val)}" placeholder="${esc(ph)}"><div class="row"><button class="btn wide" id="pNo">Cancel</button><button class="btn pri wide" id="pYes">Save</button></div>`);const i=$('#pIn');setTimeout(()=>i.isConnected&&i.focus(),50);const done=v=>{closeSheet();res(v)};$('#pNo').onclick=()=>done(null);$('#pYes').onclick=()=>done(i.value.trim());i.onkeydown=e=>{if(e.key==='Enter')done(i.value.trim())}})}
+/* ---------- bottom sheet (native dialog) ---------- */
+const dlg=$('#sheet'),sb=$('#sheetBody');
+let sheetOpen=false,onSheetClose=null;
+function openSheet(html,opts={}){sb.innerHTML=html;dlg.dataset.lock=opts.lock?'1':'';dlg.setAttribute('closedby',opts.lock?'none':'any');onSheetClose=opts.onClose||null;if(!dlg.open)dlg.showModal();sheetOpen=true;dlg.scrollTop=0;return sb}
+function closeSheet(){const f=onSheetClose;onSheetClose=null;sheetOpen=false;if(dlg.open)dlg.close();if(f)f()}
+dlg.addEventListener('cancel',e=>{if(dlg.dataset.lock)e.preventDefault()});
+dlg.addEventListener('close',()=>{if(dlg.open)return;sheetOpen=false;const f=onSheetClose;onSheetClose=null;if(f)f()});
+if(!('closedBy' in HTMLDialogElement.prototype))dlg.addEventListener('click',e=>{if(e.target!==dlg||dlg.dataset.lock)return;const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSheet()});
+function ask(msg,ok='OK',danger=false,detail=''){return new Promise(res=>{openSheet(`<h3>${esc(msg)}</h3>${detail?`<p>${esc(detail)}</p>`:''}<div class="row"><button class="btn wide" id="aNo">Cancel</button><button class="btn wide ${danger?'red':'pri'}" id="aYes">${esc(ok)}</button></div>`,{onClose:()=>res(false)});$('#aNo').onclick=()=>closeSheet();$('#aYes').onclick=()=>{res(true);closeSheet()}})}
+function prompt2(title,val='',ph='',okLabel='Save'){return new Promise(res=>{openSheet(`<h3>${esc(title)}</h3><input id="pIn" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off"><div class="row"><button class="btn wide" id="pNo">Cancel</button><button class="btn pri wide" id="pYes">${esc(okLabel)}</button></div>`,{onClose:()=>res(null)});const i=$('#pIn');setTimeout(()=>i.isConnected&&i.focus(),60);const done=v=>{res(v);closeSheet()};$('#pNo').onclick=()=>closeSheet();$('#pYes').onclick=()=>done(i.value.trim());i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)done(i.value.trim())}})}
 
 /* ---------- map ---------- */
 let map,homeL,plotL,liveL,meL,meDot,meAcc,follow=true;
-const mapwrap=document.createElement('div');mapwrap.id='mapwrap';mapwrap.innerHTML='<div id="map"></div><button class="locate" id="locate" aria-label="Show my location">&#9673;</button>';
+const mapwrap=document.createElement('div');mapwrap.id='mapwrap';mapwrap.innerHTML=`<div id="map"></div><button class="locate" id="locate" aria-label="Show my location">${IC.locate}</button>`;
+const bcnIcon=name=>L.divIcon({className:'',html:`<div class="bcn"><i></i><b>${esc(name)}</b></div>`,iconSize:[18,18],iconAnchor:[9,9]});
 function initMap(){
   map=L.map(mapwrap.querySelector('#map'),{zoomControl:true,attributionControl:true}).setView([9.08,7.4],6);
   const esri=p=>`https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`;
@@ -289,21 +393,21 @@ function initMap(){
   map.on('baselayerchange',e=>{try{localStorage.setItem('lt-base',e.layer===osm?'osm':'sat')}catch(x){}});
   homeL=L.layerGroup();plotL=L.layerGroup();liveL=L.layerGroup();meL=L.layerGroup().addTo(map);
   map.on('dragstart',()=>{follow=false});
+  map.on('click',e=>{if(tapCorners&&cur.v==='plot')addCorner([+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)])});
   mapwrap.querySelector('#locate').onclick=()=>{follow=true;if(lastFix)map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),17));if(!rec.on&&!gd.on)locateOnce()};
 }
 function mount(slot){$(slot).append(mapwrap);setTimeout(()=>map.invalidateSize(),60)}
 let lastFix=null;
-function showMe(la,lo,acc){lastFix={lat:la,lng:lo,acc,t:Date.now()};if(!meDot){meAcc=L.circle([la,lo],{radius:acc,color:'#2a7de1',weight:1,fillOpacity:.12,interactive:false}).addTo(meL);meDot=L.circleMarker([la,lo],{radius:8,color:'#fff',weight:3,fillColor:'#2a7de1',fillOpacity:1}).bindTooltip('You').addTo(meL)}else{meDot.setLatLng([la,lo]);meAcc.setLatLng([la,lo]).setRadius(acc)}}
-function geoErr(e,quiet){const m=!NATIVE&&!window.isSecureContext?'GPS only works when the app is opened over https.':e.code===1?'Location permission is blocked. Allow location for LandTrail in your phone settings.':'Still waiting for GPS. Move to open sky.';if(!quiet||e.code===1)toast(m,5000);return m}
-function locateOnce(){if(!navigator.geolocation)return toast('No GPS access here');toast('Finding you…');navigator.geolocation.getCurrentPosition(p=>{showMe(p.coords.latitude,p.coords.longitude,p.coords.accuracy);map.setView([p.coords.latitude,p.coords.longitude],17)},e=>geoErr(e),{enableHighAccuracy:true,timeout:20000,maximumAge:5000})}
-/* GPS watch: native app keeps recording with the screen off; browser only while open */
+function showMe(la,lo,acc){lastFix={lat:la,lng:lo,acc,t:Date.now()};if(!meDot){meAcc=L.circle([la,lo],{radius:acc,color:'#2F6FE4',weight:1,fillOpacity:.14,interactive:false}).addTo(meL);meDot=L.circleMarker([la,lo],{radius:8,color:'#fff',weight:3,fillColor:'#2F6FE4',fillOpacity:1}).bindTooltip('You').addTo(meL)}else{meDot.setLatLng([la,lo]);meAcc.setLatLng([la,lo]).setRadius(acc)}}
+function geoErr(e,quiet){const m=!NATIVE&&!window.isSecureContext?'GPS only works when LandTrail is opened from an https address.':e.code===1?'Location is turned off for LandTrail. Allow it in your phone settings.':'Still waiting for GPS. Move to open sky.';if(!quiet||e.code===1)toast(m,5000);return m}
+function locateOnce(silent){if(!navigator.geolocation)return;if(!silent)toast('Finding you…');navigator.geolocation.getCurrentPosition(p=>{showMe(p.coords.latitude,p.coords.longitude,p.coords.accuracy);if(!silent)map.setView([p.coords.latitude,p.coords.longitude],17);if(cur.v==='home')renderList()},e=>{if(!silent)geoErr(e)},{enableHighAccuracy:!silent,timeout:20000,maximumAge:silent?120000:5000})}
 async function geoWatch(bg,onFix,onErr){
   if(NATIVE){const BG=plug('BackgroundGeolocation');
     if(bg){try{await plug('LocalNotifications').requestPermissions()}catch(e){}}
     const o={requestPermissions:true,stale:false,distanceFilter:0};
     if(bg){o.backgroundTitle='LandTrail is recording your route';o.backgroundMessage='Recording continues with the screen off. Open LandTrail to stop.'}
     const id=await BG.addWatcher(o,(loc,err)=>{
-      if(err){onErr({code:err.code==='NOT_AUTHORIZED'?1:2});if(err.code==='NOT_AUTHORIZED')ask('LandTrail needs location permission. Open settings?','Open settings').then(y=>{if(y)BG.openSettings()});return}
+      if(err){onErr({code:err.code==='NOT_AUTHORIZED'?1:2});if(err.code==='NOT_AUTHORIZED')ask('LandTrail needs your location. Open settings?','Open settings').then(y=>{if(y)BG.openSettings()});return}
       if(loc)onFix(loc.latitude,loc.longitude,loc.accuracy??99)});
     return()=>BG.removeWatcher({id})}
   if(!navigator.geolocation){onErr({code:2});return()=>{}}
@@ -311,23 +415,29 @@ async function geoWatch(bg,onFix,onErr){
   return()=>navigator.geolocation.clearWatch(id)}
 
 function arrows(ll,layer){let acc=0;for(let i=1;i<ll.length;i++){acc+=hav(ll[i-1],ll[i]);if(acc>=120){acc=0;L.marker(ll[i],{interactive:false,keyboard:false,icon:L.divIcon({className:'arw',html:`<i style="transform:rotate(${bearing(ll[i-1],ll[i]).toFixed(0)}deg)"></i>`,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(layer)}}}
-function markPop(m,r){return `<b>${esc(m.note||'Landmark')}</b><br><small>${fD(m.at||0)} from start of ${esc(r.name)}</small>${safeImg(m.th)?`<img src="${esc(m.th)}" alt="">`:''}`}
+const lmIcon=n=>L.divIcon({className:'',html:`<span class="lm">${n}</span>`,iconSize:[24,24],iconAnchor:[12,12]});
+function markPop(m,n){return `<b>${n?n+'. ':''}${esc(m.note||'Landmark')}</b><br><small>${fD(m.at||0)} from the start</small>${safeImg(m.th)?`<img src="${esc(m.th)}" alt="">`:''}`}
 function drawPlot(p,layer,onlyRoute){
   layer.clearLayers();const b=[];
+  if(p.corners.length){const c=p.corners;
+    if(c.length>=3)L.polygon(c,{color:'#fff',weight:5,opacity:.9,fillColor:'#A8411D',fillOpacity:.22,interactive:false}).addTo(layer);
+    if(c.length>=2)L.polyline(c.length>=3?[...c,c[0]]:c,{color:'#A8411D',weight:3,dashArray:'8 6',interactive:false}).addTo(layer);
+    c.forEach((q,i)=>{L.marker(q,{icon:L.divIcon({className:'',html:'<div class="cnr"></div>',iconSize:[12,12],iconAnchor:[6,6]}),title:'Corner '+(i+1)}).addTo(layer);b.push(q)})}
   p.routes.forEach(r=>{if(onlyRoute&&r.id!==onlyRoute)return;const ll=r.points.map(q=>[q[0],q[1]]);
-    if(ll.length>1){L.polyline(ll,{color:'#13201a',weight:9,opacity:.55}).addTo(layer);L.polyline(ll,{color:'#ffc400',weight:5,opacity:1}).addTo(layer);arrows(ll,layer);
-      L.circleMarker(ll[0],{radius:8,color:'#fff',weight:3,fillColor:'#2a7de1',fillOpacity:1}).bindTooltip('Start: '+esc(r.name)).addTo(layer);b.push(...ll)}
-    r.marks.forEach(m=>{L.circleMarker([m.lat,m.lng],{radius:7,color:'#fff',weight:2,fillColor:'#ff8a00',fillOpacity:1}).bindPopup(markPop(m,r)).addTo(layer);b.push([m.lat,m.lng])})});
-  if(p.lat!=null){L.circleMarker([p.lat,p.lng],{radius:11,color:'#fff',weight:3,fillColor:'#c4372c',fillOpacity:1}).bindTooltip(esc(p.name),{permanent:true,direction:'top',offset:[0,-10],className:'lbl'}).addTo(layer);b.push([p.lat,p.lng])}
+    if(ll.length>1){L.polyline(ll,{color:'#10211A',weight:10,opacity:.5,interactive:false}).addTo(layer);L.polyline(ll,{color:'#FFC21A',weight:5.5,opacity:1,interactive:false}).addTo(layer);arrows(ll,layer);
+      L.marker(ll[0],{icon:L.divIcon({className:'',html:'<span class="st">Start</span>',iconSize:null,iconAnchor:[20,10]})}).bindTooltip(esc(r.name)).addTo(layer);b.push(...ll)}
+    r.marks.forEach((m,i)=>{L.marker([m.lat,m.lng],{icon:lmIcon(i+1)}).bindPopup(markPop(m,i+1)).addTo(layer);b.push([m.lat,m.lng])})});
+  if(p.lat!=null){L.marker([p.lat,p.lng],{icon:bcnIcon(p.name),zIndexOffset:500,interactive:false}).addTo(layer);b.push([p.lat,p.lng])}
   return b}
-function fit(b){if(b.length>1)map.fitBounds(b,{padding:[36,36],maxZoom:18});else if(b.length)map.setView(b[0],17)}
+function fit(b){if(b.length>1)map.fitBounds(b,{padding:[40,40],maxZoom:18});else if(b.length)map.setView(b[0],17)}
 
 /* ---------- navigation ---------- */
 let cur={v:'home'};
-const titles={home:'LandTrail',rec:'Recording route',go:'Follow route',auth:'LandTrail'};
+const titles={home:'LandTrail',rec:'New route',go:'Follow route',auth:'LandTrail'};
 function nav(v,id){history.pushState({v,id},'');show(v,id)}
 function show(v,id){
   if(v==='plot'&&!find(id))v='home';
+  if(v!=='plot')tapCorners=null;
   cur={v,id};['auth','home','plot','rec','go'].forEach(n=>$('#v-'+n).hidden=n!==v);
   $('#back').hidden=v==='home'||v==='auth';
   [homeL,plotL,liveL].forEach(l=>map.removeLayer(l));
@@ -338,74 +448,117 @@ function show(v,id){
   $('#title').textContent=v==='plot'?find(id).name:titles[v];
 }
 window.addEventListener('popstate',e=>{
-  if(sheetOpen&&!sheet.dataset.lock){closeSheet();history.pushState(cur,'');return}
+  if(sheetOpen&&!dlg.dataset.lock){closeSheet();history.pushState(cur,'');return}
   if(rec.on){history.pushState(cur,'');stopFlow();return}
   if(gd.on){history.pushState(cur,'');exitGo();return}
   if(cur.v==='auth'){history.pushState(cur,'');return}
   const s=e.state||{v:'home'};show(s.v,s.id)});
 $('#back').onclick=()=>history.back();
-/* in the Android app, links open Google Maps, the dialer and WhatsApp directly */
 if(NATIVE)document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const h=a.getAttribute('href');if(/^(https?:|tel:|mailto:)/.test(h)&&!h.startsWith(location.origin)){e.preventDefault();location.href=h}},true);
 
-/* live updates from the team */
 let lastJSON='',homeFitted=false;
-function onPlots(list){plots=list;sortP();if(!booted)return;
+function onPlots(list){plots=list;if(!booted)return;
   if(cur.v==='home')renderHome(!homeFitted);
   else if(cur.v==='plot'){const p=find(cur.id);if(!p){history.replaceState({v:'home'},'');show('home');return}
-    if(!sheetOpen&&document.activeElement?.id!=='notes'&&JSON.stringify(p)!==lastJSON){const y=$('#v-plot').scrollTop;renderPlot(p,true);$('#v-plot').scrollTop=y}}}
+    const ae=document.activeElement;if(!sheetOpen&&!(ae&&ae.closest&&ae.closest('#v-plot')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))&&JSON.stringify(p)!==lastJSON){const y=$('#v-plot').scrollTop;renderPlot(p,true);$('#v-plot').scrollTop=y}}}
 
 /* ---------- home ---------- */
-function plotHay(p){return[p.name,p.notes,...p.contacts.flatMap(c=>[c.name,c.phone,c.role])].join(' ').toLowerCase()}
+let sortBy='recent';try{sortBy=localStorage.getItem('lt-sort')||'recent'}catch(e){}
+$('#sortSel').value=sortBy;
+$('#sortSel').addEventListener('change',e=>{sortBy=e.target.value;try{localStorage.setItem('lt-sort',sortBy)}catch(x){}if(sortBy==='near'&&!lastFix)locateOnce(false);renderList()});
+function plotHay(p){return[p.name,p.notes,p.size,p.price,...p.contacts.flatMap(c=>[c.name,c.phone,c.role])].join(' ').toLowerCase()}
+const distTo=p=>lastFix&&p.lat!=null?hav([lastFix.lat,lastFix.lng],[p.lat,p.lng]):null;
 function renderHome(refit){
   mount('#homeMap');homeL.clearLayers();const b=[];
-  plots.forEach(p=>{if(p.lat==null)return;L.circleMarker([p.lat,p.lng],{radius:10,color:'#fff',weight:3,fillColor:'#c4372c',fillOpacity:1}).bindTooltip(esc(p.name),{permanent:true,direction:'top',offset:[0,-10],className:'lbl'}).on('click',()=>nav('plot',p.id)).addTo(homeL);b.push([p.lat,p.lng])});
+  plots.forEach(p=>{if(p.lat==null)return;L.marker([p.lat,p.lng],{icon:bcnIcon(p.name),title:p.name}).on('click',()=>nav('plot',p.id)).addTo(homeL);b.push([p.lat,p.lng])});
   homeL.addTo(map);if(refit&&b.length){fit(b);homeFitted=true}
   renderList()}
 function renderList(){
-  const q=$('#q').value.trim().toLowerCase();const ps=plots.filter(p=>!q||plotHay(p).includes(q));
-  $('#list').innerHTML=ps.length?ps.map(p=>{const img=safeImg(p.photos[0]?.th);return `<button class="card" data-open="${esc(p.id)}">${img?`<img src="${esc(img)}" alt="">`:'<div class="noimg"></div>'}<div><b>${esc(p.name)}${p.lat==null?'<span class="tag">no location</span>':''}</b><span>${p.photos.length} photo${p.photos.length===1?'':'s'} · ${p.contacts.length} contact${p.contacts.length===1?'':'s'} · ${p.routes.length} route${p.routes.length===1?'':'s'}</span>${p.contacts[0]?`<span>${esc(p.contacts[0].name)}${p.contacts[0].phone?' · '+esc(p.contacts[0].phone):''}</span>`:''}</div></button>`}).join(''):(plots.length?'<p class="empty" style="margin-top:14px">No plot matches that search.</p>':'<p class="empty" style="margin-top:14px">No plots yet. Tap <b>+ New plot</b>, or <b>Record a route</b> as you go to the land and save it at the end.</p>')}
+  const q=$('#q').value.trim().toLowerCase();let ps=plots.filter(p=>!q||plotHay(p).includes(q));
+  if(sortBy==='name')ps.sort((a,b)=>a.name.localeCompare(b.name));
+  else if(sortBy==='near'&&lastFix)ps.sort((a,b)=>(distTo(a)??1e12)-(distTo(b)??1e12));
+  else ps.sort((a,b)=>(b.updated||0)-(a.updated||0));
+  $('#bkTitle').textContent=plots.length?`${plots.length} plot${plots.length===1?'':'s'}`:'Your plots';
+  $('#list').innerHTML=ps.length?ps.map(p=>{const img=safeImg(p.photos[0]?.th),d=distTo(p),c=p.contacts[0];
+    const sub=[c?[c.name,c.phone].filter(Boolean).join(', '):'',p.size||'',p.routes.length?`${p.routes.length} route${p.routes.length===1?'':'s'}`:'No route yet',p.lat==null?'No pin':''].filter(Boolean).join('  /  ');
+    return `<li><button class="prow" data-open="${esc(p.id)}">${img?`<img class="thumb" src="${esc(img)}" alt="">`:`<span class="thumb none">${IC.land}</span>`}<span><b>${esc(p.name)}</b><span class="ps">${esc(sub)}</span></span><span class="pd">${d!=null?`${fD(d)}<small>away</small>`:''}</span></button></li>`}).join('')
+    :(plots.length?'<li class="empty-state"><h3>Nothing matches.</h3><p>Try a name, a phone number or a word from the notes.</p></li>':'<li class="empty-state"><h3>No plots yet.</h3><p>Tap Record a route the next time you go to your land. LandTrail draws your path, and you save it as a plot when you arrive. Or add one now with New plot.</p></li>')}
 $('#q').addEventListener('input',renderList);
 $('#list').addEventListener('click',e=>{const c=e.target.closest('[data-open]');if(c)nav('plot',c.dataset.open)});
 $('#v-home').addEventListener('click',async e=>{const a=e.target.closest('[data-act]')?.dataset.act;
-  if(a==='new'){const n=await prompt2('Name this plot','','e.g. Nkwelle 2 plots by the stream');if(n===null)return;const p=newPlot(n);await save(p);nav('plot',p.id)}
+  if(a==='new'){const n=await prompt2('Name this plot','','e.g. Nkwelle, 2 plots by the stream','Create plot');if(!n)return;const p=newPlot(n);await save(p);nav('plot',p.id)}
   if(a==='rec')startRec(null)});
 
 /* ---------- plot page ---------- */
+const DOCS=[['survey','Survey plan'],['receipt','Purchase receipt'],['deed','Deed of assignment'],['agreement','Family or community agreement'],['cofo','Certificate of Occupancy (C of O)'],['consent',"Governor's consent"]];
+function areaLine(c){const a=areaM2(c);return{big:`${fN(a)} m²`,sub:`About ${fN(a/PLOT_M2,1)} plots of 50 × 100 ft, or ${fN(a/ACRE_M2,2)} acres. ${fD(perim(c))} around the edge.`}}
+let tapCorners=null;
 function renderPlot(p,keepMap){
   const v=$('#v-plot');const r0=p.routes.find(r=>r.points.length>1);const start=r0&&r0.points[0];
   lastJSON=JSON.stringify(p);
+  const ar=p.corners.length>=3?areaLine(p.corners):null,tapping=tapCorners===p.id;
   v.innerHTML=`<div class="mapslot" id="plotMap"></div><div class="pad">
-  <h2 class="pname" style="margin-top:4px">${esc(p.name)}</h2>
-  <p class="sub">${p.lat!=null?`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · <a href="${gpin(p.lat,p.lng)}" target="_blank" rel="noopener">open in Google Maps</a>`:'No location set yet. Record a route or set it below.'}${p.by?`<br>Last edited by ${esc(p.by)}`:''}</p>
-  <div class="row">
-   ${start?`<a class="btn pri wide" target="_blank" rel="noopener" href="${gdir(start[0],start[1])}">Google Maps to route start</a><button class="btn pri wide" data-act="follow" data-r="${esc(r0.id)}">Follow my route</button>`:''}
-   ${p.lat!=null?`<a class="btn wide ${start?'':'pri'}" target="_blank" rel="noopener" href="${gdir(p.lat,p.lng)}">Google Maps to plot</a>`:''}
-   <button class="btn rec wide" data-act="rec">&#9679; Record route to here</button>
-   <button class="btn wide" data-act="loc">Set location</button>
-   <button class="btn wide" data-act="rename">Rename</button>
+  <div class="tblock">
+    <h2>${esc(p.name)}</h2>
+    ${p.lat!=null?`<div class="coord"><span>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}</span><button class="mini" data-act="copyLL">Copy</button><a class="mini" href="${gpin(p.lat,p.lng)}" target="_blank" rel="noopener">Open in Google Maps</a></div>`:`<p class="hint" style="margin-top:10px">No pin yet. Record a route to the land, or set the pin below.</p>`}
+    ${p.by?`<p class="byline">Last changed by ${esc(p.by)} on ${fDate(p.updated)}</p>`:''}
   </div>
-  <h2>Photos <button class="mini" data-act="addPhoto">+ Add photos</button></h2>
-  <div class="grid">${p.photos.map((ph,i)=>`<button class="ph" data-act="photo" data-i="${i}" aria-label="Photo ${i+1}"><img src="${esc(safeImg(ph.th))}" alt="${esc(ph.cap)}"></button>`).join('')||'<p class="empty">No photos yet.</p>'}</div>
-  <h2>People who know this land <button class="mini" data-act="addPerson">+ Add</button></h2>
-  ${p.contacts.map((c,i)=>{const t=telOf(c.phone);return `<div class="person"><b>${esc(c.name)}</b>${c.role?`<span class="role">${esc(c.role)}</span>`:''}${c.phone?`<span class="num">${esc(c.phone)}</span>`:''}<div class="acts">${t?`<a class="mini" href="tel:${esc(t)}">Call</a><a class="mini" target="_blank" rel="noopener" href="https://wa.me/${waOf(c.phone)}">WhatsApp</a>`:''}<button class="mini" data-act="editPerson" data-i="${i}">Edit</button></div></div>`}).join('')||'<p class="empty">No one added yet. Add the seller, agent, village head, or the okada man who knows the way.</p>'}
-  <h2>Notes</h2>
-  <textarea id="notes" rows="4" placeholder="Size, price paid, survey number, boundaries, neighbours…">${esc(p.notes)}</textarea>
-  <h2>Routes</h2>
-  ${p.routes.map((r,i)=>`<div class="route"><b>${esc(r.name)}</b><div class="meta">${fD(r.dist||0)} · ${fT(r.dur||0)} · recorded ${fDate(r.created)}${r.by?' by '+esc(r.by):''}</div>
-   ${r.marks.length?`<ol>${r.marks.map(m=>`<li>${esc(m.note||'Landmark')} <small>at ${fD(m.at||0)}</small></li>`).join('')}</ol>`:''}
-   <div class="acts"><button class="mini" data-act="showR" data-r="${esc(r.id)}">Show on map</button>${r.points.length>1?`<button class="mini" data-act="follow" data-r="${esc(r.id)}">Follow</button><a class="mini" target="_blank" rel="noopener" href="${gdir(r.points[0][0],r.points[0][1])}">Google Maps to start</a>`:''}<button class="mini" data-act="renR" data-i="${i}">Rename</button><button class="mini" data-act="delR" data-i="${i}">Delete</button></div></div>`).join('')||'<p class="empty">No routes yet. Tap <b>Record route to here</b> the next time you go.</p>'}
-  <h2>Export</h2>
-  <div class="row"><button class="btn wide" data-act="kml">KML (Google Maps)</button><button class="btn wide" data-act="gpx">GPX</button></div>
-  <p class="sub" style="margin-top:8px">KML imports into Google My Maps, which shows up in the Google Maps app under Saved → Maps.</p>
-  <div class="row" style="margin-top:28px"><button class="btn danger wide" data-act="delPlot">Delete this plot</button></div>
+  <div class="go">${start?`<a class="btn pri" target="_blank" rel="noopener" href="${gdir(start[0],start[1])}">${IC.nav}Drive to start</a><button class="btn hv" data-act="follow" data-r="${esc(r0.id)}">${IC.trail}Follow route</button>`
+      :p.lat!=null?`<a class="btn pri" target="_blank" rel="noopener" href="${gdir(p.lat,p.lng)}">${IC.nav}Directions in Google Maps</a>`:''}</div>
+  <div class="tools">
+    <button class="mini" data-act="rec">Record a route here</button>
+    <button class="mini" data-act="share">Share directions</button>
+    <button class="mini" data-act="loc">${p.lat!=null?'Move pin':'Set pin'}</button>
+    <button class="mini" data-act="rename">Rename</button>
+  </div>
+
+  <section class="sec"><h3>Photos <button class="mini" data-act="addPhoto">Add photos</button></h3>
+    <div class="strip">${p.photos.map((ph,i)=>`<button class="ph" data-act="photo" data-i="${i}" aria-label="Photo ${i+1}${ph.cap?': '+esc(ph.cap):''}"><img src="${esc(safeImg(ph.th))}" alt=""></button>`).join('')}<button class="ph addph" data-act="addPhoto">Add photo</button></div></section>
+
+  ${r0&&r0.marks.length?`<section class="sec"><h3>Directions from the start</h3><ol class="steps">${r0.marks.map((m,i)=>`<li><span class="n">${i+1}</span><div>${esc(m.note||'Landmark')}<small>${fD(m.at||0)} from the start</small>${safeImg(m.th)?`<img src="${esc(m.th)}" alt="">`:''}</div></li>`).join('')}<li><span class="n end" aria-hidden="true"></span><div>Arrive at ${esc(p.name)}<small>${fD(r0.dist||0)} from the start</small></div></li></ol></section>`:''}
+
+  <section class="sec"><h3>People who know this land <button class="mini" data-act="addPerson">Add</button></h3>
+  ${p.contacts.map((c,i)=>{const t=telOf(c.phone);return `<div class="person"><div><b>${esc(c.name)}</b>${c.role?`<span class="role">${esc(c.role)}</span>`:''}</div>${c.phone?`<span class="num">${esc(c.phone)}</span>`:'<span></span>'}<div class="acts">${t?`<a class="mini" href="tel:${esc(t)}">Call</a><a class="mini" target="_blank" rel="noopener" href="https://wa.me/${waOf(c.phone)}">WhatsApp</a>`:''}<button class="mini" data-act="editPerson" data-i="${i}">Edit</button></div></div>`}).join('')||'<p class="ghostlist">Add the seller, the agent, the village head, or the okada rider who knows the way.</p>'}</section>
+
+  <section class="sec"><h3>Boundary</h3>
+    ${ar?`<div class="area"><b>${ar.big}</b><span>${esc(ar.sub)}</span></div>`:`<p class="hint">Stand on each corner beacon and tap Add corner here. Or tap the corners on the map above. Three corners or more give you the size of the land.</p>`}
+    <div class="row"><button class="btn wide" data-act="cornerGps">Add corner here</button><button class="btn wide ${tapping?'hv':''}" data-act="cornerTap">${tapping?'Done tapping':'Tap on the map'}</button></div>
+    ${p.corners.length?`<div class="cbar"><span>${p.corners.length} corner${p.corners.length===1?'':'s'} marked</span><button class="mini" data-act="cornerUndo">Undo last</button><button class="mini" data-act="cornerClear">Clear</button></div>`:''}
+  </section>
+
+  <section class="sec"><h3>Details</h3>
+    <div class="two">
+      <div><label class="f" for="dSize">Size</label><input id="dSize" data-k="size" value="${esc(p.size||'')}" placeholder="e.g. 2 plots"></div>
+      <div><label class="f" for="dPrice">Price paid</label><input id="dPrice" data-k="price" value="${esc(p.price||'')}" placeholder="e.g. ₦4,500,000"></div>
+      <div class="full"><label class="f" for="dDate">Date bought</label><input id="dDate" data-k="bought" type="date" value="${esc(p.bought||'')}"></div>
+    </div>
+    <label class="f">Documents you have</label>
+    <div class="docs">${DOCS.map(([k,l])=>`<label class="chk"><input type="checkbox" data-doc="${k}" ${p.docs[k]?'checked':''}> ${esc(l)}</label>`).join('')}</div>
+    <label class="f" for="notes">Notes</label>
+    <textarea id="notes" rows="4" placeholder="Boundaries, neighbours, anything that helps">${esc(p.notes)}</textarea>
+  </section>
+
+  <section class="sec"><h3>Routes</h3>
+  ${p.routes.map((r,i)=>`<div class="route"><b>${esc(r.name)}</b><div class="meta">${fD(r.dist||0)} in ${fT(r.dur||0)}, recorded ${fDate(r.created)}${r.by?' by '+esc(r.by):''}</div>
+   <div class="acts"><button class="mini" data-act="showR" data-r="${esc(r.id)}">Show on map</button>${r.points.length>1?`<button class="mini" data-act="follow" data-r="${esc(r.id)}">Follow</button>`:''}<button class="mini" data-act="renR" data-i="${i}">Rename</button><button class="mini" data-act="delR" data-i="${i}">Delete</button></div></div>`).join('')||'<p class="ghostlist">No routes yet. Tap Record a route here the next time you go.</p>'}</section>
+
+  <section class="sec"><h3>Export</h3>
+    <div class="row"><button class="btn wide" data-act="kml">KML for Google Maps</button><button class="btn wide" data-act="gpx">GPX for GPS apps</button></div>
+    <p class="hint" style="margin-top:10px">Import the KML at mymaps.google.com, and the plot shows in the Google Maps app under Saved, then Maps.</p>
+    <div class="row" style="margin-top:20px"><button class="btn danger" data-act="delPlot">Delete this plot</button></div>
+  </section>
   </div>`;
   const c=map.getCenter(),z=map.getZoom();mount('#plotMap');const b=drawPlot(p,plotL);plotL.addTo(map);if(keepMap)map.setView(c,z,{animate:false});else fit(b);
-  $('#notes').addEventListener('change',async e=>{const q=find(p.id)||p;q.notes=e.target.value;await save(q);lastJSON=JSON.stringify(q);toast('Notes saved')});
+  v.querySelector('#notes').addEventListener('change',async e=>{const q=find(p.id)||p;q.notes=e.target.value;await save(q);lastJSON=JSON.stringify(q);toast('Notes saved')});
+  v.querySelectorAll('[data-k]').forEach(inp=>inp.addEventListener('change',async e=>{const q=find(p.id)||p;q[e.target.dataset.k]=e.target.value.trim();await save(q);lastJSON=JSON.stringify(q);toast('Saved')}));
+  v.querySelectorAll('[data-doc]').forEach(inp=>inp.addEventListener('change',async e=>{const q=find(p.id)||p;q.docs[e.target.dataset.doc]=e.target.checked;await save(q);lastJSON=JSON.stringify(q)}));
 }
 $('#v-plot').addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,p=find(cur.id);if(!p)return;const i=+el.dataset.i;
   if(a==='rec')startRec(p.id);
   if(a==='follow')startGo(p.id,el.dataset.r);
+  if(a==='copyLL')copyText(`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`,'Coordinates copied');
+  if(a==='share')shareSheet(p);
   if(a==='rename'){const n=await prompt2('Rename plot',p.name);if(n){p.name=n;await save(p);show('plot',p.id)}}
   if(a==='loc')locSheet(p);
   if(a==='addPhoto'){photoTarget=p.id;$('#photoIn').value='';$('#photoIn').click()}
@@ -413,48 +566,76 @@ $('#v-plot').addEventListener('click',async e=>{
   if(a==='addPerson')personSheet(p,-1);
   if(a==='editPerson')personSheet(p,i);
   if(a==='showR'){$('#v-plot').scrollTo({top:0,behavior:'smooth'});fit(drawPlot(p,plotL,el.dataset.r))}
-  if(a==='renR'){const n=await prompt2('Rename route',p.routes[i].name);if(n){p.routes[i].name=n;await save(p);show('plot',p.id)}}
-  if(a==='delR'){if(await ask(`Delete route "${p.routes[i].name}"?`,'Delete',true)){const r=p.routes.splice(i,1)[0];r.marks.forEach(m=>{if(m.img)store.delImg(m.img)});await save(p);show('plot',p.id)}}
+  if(a==='renR'){const n=await prompt2('Rename route',p.routes[i].name);if(n){p.routes[i].name=n;await save(p);renderPlot(p,true)}}
+  if(a==='delR'){if(await ask(`Delete the route "${p.routes[i].name}"?`,'Delete route',true)){const r=p.routes.splice(i,1)[0];r.marks.forEach(m=>{if(m.img)store.delImg(m.img)});await save(p);renderPlot(p,true)}}
+  if(a==='cornerGps')cornerFromGps(p);
+  if(a==='cornerTap'){if(tapCorners===p.id){tapCorners=null;renderPlot(p,true)}else{tapCorners=p.id;renderPlot(p,true);$('#v-plot').scrollTo({top:0,behavior:'smooth'});toast('Tap each corner of the land on the map, in order around the edge.',5000)}}
+  if(a==='cornerUndo'){p.corners.pop();await save(p);renderPlot(p,true)}
+  if(a==='cornerClear'){if(await ask('Clear all the boundary corners?','Clear corners',true)){p.corners=[];await save(p);renderPlot(p,true)}}
   if(a==='kml')giveFile(slug(p.name)+'.kml',kml([p]),'application/vnd.google-earth.kml+xml');
   if(a==='gpx')giveFile(slug(p.name)+'.gpx',gpx(p),'application/gpx+xml');
-  if(a==='delPlot'){if(await ask(`Delete "${p.name}" with all its photos, people and routes? This removes it for the whole team.`,'Delete',true)){await store.del(p);plots=plots.filter(x=>x.id!==p.id);history.back()}}
+  if(a==='delPlot'){if(await ask(`Delete ${p.name}?`,'Delete plot',true,'Its photos, people and routes go too. If you share plots with a team, it goes for everyone.')){await store.del(p);plots=plots.filter(x=>x.id!==p.id);history.back()}}
 });
+
+/* boundary corners */
+async function addCorner(ll){const p=find(tapCorners);if(!p)return;p.corners.push(ll);await save(p);renderPlot(p,true);if(p.corners.length>=3)toast(`${p.corners.length} corners, ${fN(areaM2(p.corners))} m²`)}
+function cornerFromGps(p){
+  if(!NATIVE&&!window.isSecureContext)return toast('GPS needs LandTrail opened from an https address',5000);
+  let best=null,stop=null,done=false;
+  openSheet(`<h3>Hold still on the corner</h3><p id="cgMsg">Getting a steady GPS fix…</p><div class="row"><button class="btn wide" id="cgNo">Cancel</button><button class="btn pri wide" id="cgOk" disabled>Use this fix</button></div>`,{onClose:()=>{done=true;if(stop)stop()}});
+  const use=async()=>{if(!best||done)return;done=true;if(stop)stop();const fx=best;closeSheet();const q=find(p.id)||p;q.corners.push([+fx.la.toFixed(6),+fx.lo.toFixed(6)]);await save(q);renderPlot(q,true);toast(`Corner ${q.corners.length} added (±${Math.round(fx.a)} m)`)};
+  $('#cgNo').onclick=()=>closeSheet();$('#cgOk').onclick=use;
+  geoWatch(false,(la,lo,a)=>{if(done)return;showMe(la,lo,a);if(!best||a<best.a)best={la,lo,a};const m=$('#cgMsg'),ok=$('#cgOk');if(m)m.textContent=`Best so far ±${Math.round(best.a)} m. ${best.a<=8?'Good enough to use.':'Wait a few seconds for a better fix.'}`;if(ok)ok.disabled=false;if(best.a<=4)use()},e=>{const m=$('#cgMsg');if(m)m.textContent=geoErr(e,1)}).then(s=>{if(done)s();else stop=s});
+}
+
+/* sharing directions */
+function directionsText(p){const r0=p.routes.find(r=>r.points.length>1);const lines=[p.name];
+  if(r0){lines.push(`Start here (Google Maps): ${gdir(r0.points[0][0],r0.points[0][1])}`);if(r0.marks.length){lines.push('','From the start:');r0.marks.forEach((m,i)=>lines.push(`${i+1}. ${m.note||'Landmark'} (${fD(m.at||0)})`))}lines.push(`You arrive after about ${fD(r0.dist||0)}.`)}
+  if(p.lat!=null)lines.push('',`The land: ${gpin(p.lat,p.lng)}`);
+  const c=p.contacts.filter(c=>c.phone);if(c.length){lines.push('','Who to call:');c.forEach(x=>lines.push(`${x.name||'Contact'}${x.role?' ('+x.role+')':''}: ${x.phone}`))}
+  return lines.join('\n')}
+function shareSheet(p){const t=directionsText(p);
+  openSheet(`<h3>Share directions</h3><p>Send someone the way to ${esc(p.name)}: the start point, your numbered landmarks and who to call.</p><textarea rows="8" readonly style="margin-top:10px;font-size:14px">${esc(t)}</textarea><div class="row" id="shRow"><a class="btn pri wide" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn wide" id="shCopy">Copy text</button></div>`);
+  $('#shCopy').onclick=()=>copyText(t,'Directions copied');
+  const more=NATIVE?()=>plug('Share').share({title:p.name,text:t}):navigator.share?()=>navigator.share({title:p.name,text:t}):null;
+  if(more){const b=document.createElement('button');b.className='btn wide';b.textContent='Other apps';b.onclick=()=>more().catch(()=>{});$('#shRow').append(b)}}
 
 let photoTarget=null;
 $('#photoIn').addEventListener('change',async e=>{const p=find(photoTarget);const fs=[...e.target.files];if(!p||!fs.length)return;toast(`Adding ${fs.length} photo${fs.length>1?'s':''}…`);let n=0;
   for(const f of fs){try{const {src,th}=await photoFrom(f);const id=uid();await store.putImg({id,plotId:p.id,src});p.photos.push({id,cap:'',t:Date.now(),th});n++}catch(x){toast(x.message)}}
-  await save(p);if(cur.v==='plot'&&cur.id===p.id)show('plot',p.id);toast(`${n} photo${n===1?'':'s'} added`)});
-function photoSheet(p,i){const ph=p.photos[i];if(!ph)return;openSheet(`<img class="big" src="${esc(safeImg(ph.th))}" data-img="${esc(ph.id)}" alt=""><label class="f" for="cap">Caption</label><input id="cap" value="${esc(ph.cap)}" placeholder="e.g. Front of the land from the road"><div class="row"><button class="btn danger wide" id="phDel">Delete photo</button><button class="btn pri wide" id="phOk">Done</button></div>`);
+  await save(p);if(cur.v==='plot'&&cur.id===p.id)renderPlot(p,true);toast(`${n} photo${n===1?'':'s'} added`)});
+function photoSheet(p,i){const ph=p.photos[i];if(!ph)return;openSheet(`<img class="big" src="${esc(safeImg(ph.th))}" data-img="${esc(ph.id)}" alt=""><label class="f" for="cap">Caption</label><input id="cap" value="${esc(ph.cap)}" placeholder="e.g. Front of the land from the road"><div class="row"><button class="btn danger" id="phDel">Delete photo</button><button class="btn pri wide" id="phOk">Save caption</button></div>`);
   hydrate(sb);
-  $('#phOk').onclick=async()=>{ph.cap=$('#cap').value.trim();closeSheet();await save(p);show('plot',p.id)};
-  $('#phDel').onclick=async()=>{p.photos.splice(i,1);store.delImg(ph.id);closeSheet();await save(p);show('plot',p.id)}}
+  $('#phOk').onclick=async()=>{ph.cap=$('#cap').value.trim();closeSheet();await save(p);renderPlot(p,true)};
+  $('#phDel').onclick=async()=>{p.photos.splice(i,1);store.delImg(ph.id);closeSheet();await save(p);renderPlot(p,true)}}
 function personSheet(p,i){const c=i>=0?p.contacts[i]:{name:'',phone:'',role:''};
-  openSheet(`<h3>${i>=0?'Edit person':'Add person'}</h3><label class="f" for="cN">Name</label><input id="cN" value="${esc(c.name)}" placeholder="e.g. Chief Okafor"><label class="f" for="cP">Phone number</label><input id="cP" type="tel" value="${esc(c.phone)}" placeholder="e.g. 0803 123 4567"><label class="f" for="cR">How they help</label><input id="cR" value="${esc(c.role)}" placeholder="e.g. Seller, knows the boundaries"><div class="row">${i>=0?'<button class="btn danger wide" id="cDel">Remove</button>':'<button class="btn wide" id="cNo">Cancel</button>'}<button class="btn pri wide" id="cOk">Save</button></div>`);
-  setTimeout(()=>$('#cN')?.focus(),50);
-  $('#cOk').onclick=async()=>{const n={name:$('#cN').value.trim(),phone:$('#cP').value.trim(),role:$('#cR').value.trim()};if(!n.name&&!n.phone)return toast('Add a name or number');if(i>=0)p.contacts[i]=n;else p.contacts.push(n);closeSheet();await save(p);show('plot',p.id)};
-  if(i>=0)$('#cDel').onclick=async()=>{p.contacts.splice(i,1);closeSheet();await save(p);show('plot',p.id)};else $('#cNo').onclick=closeSheet}
+  openSheet(`<h3>${i>=0?'Edit person':'Add a person'}</h3><label class="f" for="cN">Name</label><input id="cN" value="${esc(c.name)}" placeholder="e.g. Chief Okafor" autocomplete="off"><label class="f" for="cP">Phone number</label><input id="cP" type="tel" value="${esc(c.phone)}" placeholder="e.g. 0803 123 4567" autocomplete="off"><label class="f" for="cR">How they help</label><input id="cR" value="${esc(c.role)}" placeholder="e.g. Seller, knows the boundaries"><div class="row">${i>=0?'<button class="btn danger" id="cDel">Remove</button>':'<button class="btn wide" id="cNo">Cancel</button>'}<button class="btn pri wide" id="cOk">Save person</button></div>`);
+  setTimeout(()=>$('#cN')?.focus(),60);
+  $('#cOk').onclick=async()=>{const n={name:$('#cN').value.trim(),phone:$('#cP').value.trim(),role:$('#cR').value.trim()};if(!n.name&&!n.phone)return toast('Add a name or a phone number');if(i>=0)p.contacts[i]=n;else p.contacts.push(n);closeSheet();await save(p);renderPlot(p,true)};
+  if(i>=0)$('#cDel').onclick=async()=>{p.contacts.splice(i,1);closeSheet();await save(p);renderPlot(p,true)};else $('#cNo').onclick=()=>closeSheet()}
 function parseLL(s){const m=String(s).match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);return m?[+m[1],+m[2]]:null}
-function locSheet(p){openSheet(`<h3>Set plot location</h3><p>Stand on the land and use your GPS, tap it on the map, or paste coordinates from Google Maps.</p>
-  <div class="row"><button class="btn pri wide" id="lGps">Use my current location</button><button class="btn wide" id="lTap">Tap on the map</button></div>
-  <label class="f" for="lTxt">Coordinates</label><input id="lTxt" placeholder="6.152341, 6.786512" value="${p.lat!=null?p.lat.toFixed(6)+', '+p.lng.toFixed(6):''}">
+function locSheet(p){openSheet(`<h3>${p.lat!=null?'Move the pin':'Set the pin'}</h3><p>Stand on the land and use your GPS, tap the spot on the map, or paste coordinates from Google Maps.</p>
+  <div class="row"><button class="btn pri wide" id="lGps">Use my location</button><button class="btn wide" id="lTap">Tap on the map</button></div>
+  <label class="f" for="lTxt">Coordinates</label><input id="lTxt" placeholder="6.152341, 6.786512" value="${p.lat!=null?p.lat.toFixed(6)+', '+p.lng.toFixed(6):''}" inputmode="decimal">
   <div class="row"><button class="btn wide" id="lNo">Cancel</button><button class="btn wide" id="lOk">Save coordinates</button></div>`);
-  $('#lNo').onclick=closeSheet;
-  $('#lOk').onclick=async()=>{const ll=parseLL($('#lTxt').value);if(!ll)return toast('Use the form 6.152341, 6.786512');[p.lat,p.lng]=ll;closeSheet();await save(p);show('plot',p.id)};
-  $('#lGps').onclick=()=>{toast('Getting GPS… stand still');navigator.geolocation.getCurrentPosition(async q=>{const c=q.coords;if(c.accuracy>60)toast(`GPS is rough (±${Math.round(c.accuracy)} m). Saved anyway, try again in open sky.`,5000);p.lat=+c.latitude.toFixed(6);p.lng=+c.longitude.toFixed(6);closeSheet();await save(p);show('plot',p.id)},e=>geoErr(e),{enableHighAccuracy:true,timeout:30000,maximumAge:0})};
-  $('#lTap').onclick=()=>{closeSheet();$('#v-plot').scrollTo({top:0});toast('Tap the map where the land is',5000);map.once('click',async ev=>{p.lat=+ev.latlng.lat.toFixed(6);p.lng=+ev.latlng.lng.toFixed(6);await save(p);show('plot',p.id);toast('Location saved')})}}
+  $('#lNo').onclick=()=>closeSheet();
+  $('#lOk').onclick=async()=>{const ll=parseLL($('#lTxt').value);if(!ll)return toast('Write it like 6.152341, 6.786512');[p.lat,p.lng]=ll;closeSheet();await save(p);renderPlot(p)};
+  $('#lGps').onclick=()=>{toast('Getting GPS. Stand still.');navigator.geolocation.getCurrentPosition(async q=>{const c=q.coords;if(c.accuracy>60)toast(`GPS is rough (±${Math.round(c.accuracy)} m). Saved anyway; try again in open sky.`,5000);p.lat=+c.latitude.toFixed(6);p.lng=+c.longitude.toFixed(6);closeSheet();await save(p);renderPlot(p)},e=>geoErr(e),{enableHighAccuracy:true,timeout:30000,maximumAge:0})};
+  $('#lTap').onclick=()=>{closeSheet();tapCorners=null;$('#v-plot').scrollTo({top:0});toast('Tap the map where the land is',5000);map.once('click',async ev=>{p.lat=+ev.latlng.lat.toFixed(6);p.lng=+ev.latlng.lng.toFixed(6);await save(p);renderPlot(p,true);toast('Pin saved')})}}
 
 /* ---------- recording ---------- */
-const rec={on:false,paused:false,plotId:null,points:[],marks:[],dist:0,t0:0,pausedMs:0,pauseAt:0,stopWatch:null,line:null,tick:null,lastSave:0};
+const rec={on:false,paused:false,plotId:null,points:[],marks:[],dist:0,t0:0,pausedMs:0,pauseAt:0,stopWatch:null,line:null,shadow:null,tick:null,lastSave:0};
 let wl=null;
 async function awake(on){if(NATIVE)return;try{if(on&&'wakeLock' in navigator&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen')}else if(!on&&wl){await wl.release();wl=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(rec.on||gd.on))awake(true);if(document.visibilityState==='hidden'&&rec.on)persistRec()});
 function persistRec(){const {plotId,points,marks,dist,t0,pausedMs}=rec;return DB.kvSet('rec',{plotId,points,marks,dist,t0,pausedMs,saved:Date.now()}).catch(()=>{})}
-const markDot=m=>L.circleMarker([m.lat,m.lng],{radius:7,color:'#fff',weight:2,fillColor:'#ff8a00',fillOpacity:1}).bindPopup(esc(m.note||'Landmark')).addTo(liveL);
+const markDot=(m,n)=>L.marker([m.lat,m.lng],{icon:lmIcon(n)}).bindPopup(esc(m.note||'Landmark')).addTo(liveL);
 async function startRec(plotId,resume){
   if(!NATIVE&&!navigator.geolocation)return toast('No GPS access here');
-  if(!NATIVE&&!window.isSecureContext)return toast('GPS needs the app opened over https',5000);
+  if(!NATIVE&&!window.isSecureContext)return toast('GPS needs LandTrail opened from an https address',5000);
   Object.assign(rec,{on:true,paused:false,plotId,points:[],marks:[],dist:0,t0:Date.now(),pausedMs:0,pauseAt:0,lastSave:0},resume||{});
-  liveL.clearLayers();rec.line=L.polyline(rec.points.map(q=>[q[0],q[1]]),{color:'#ffc400',weight:6}).addTo(liveL);rec.marks.forEach(markDot);
+  liveL.clearLayers();const ll=rec.points.map(q=>[q[0],q[1]]);
+  rec.shadow=L.polyline(ll,{color:'#10211A',weight:10,opacity:.45,interactive:false}).addTo(liveL);rec.line=L.polyline(ll,{color:'#FFC21A',weight:6,interactive:false}).addTo(liveL);rec.marks.forEach((m,i)=>markDot(m,i+1));
   follow=true;$('#recdot').classList.add('on');$('#rPause').textContent='Pause';
   nav('rec');if(rec.points.length)map.setView(rec.points.at(-1).slice(0,2),18);else if(lastFix)map.setView([lastFix.lat,lastFix.lng],18);
   rec.tick=setInterval(recTick,1000);recTick();awake(true);persistRec();
@@ -466,39 +647,37 @@ function onRecFix(la,lo,a){
   if(follow&&!document.hidden){if(map.getZoom()<16)map.setView([la,lo],18);else map.panTo([la,lo],{animate:true})}
   const m=$('#rMsg');
   if(rec.paused){m.textContent='Paused. Tap Resume to keep recording.';m.className='msg';return}
-  if(a>MAXACC){m.textContent=`Weak GPS (±${Math.round(a)} m). Waiting for a better fix…`;m.className='msg warn';return}
-  m.textContent=NATIVE?'Recording. You can lock the phone; it keeps going until you tap Stop.':'Recording. Keep this screen open; GPS stops if you switch apps or lock the phone.';m.className='msg';
+  if(a>MAXACC){m.textContent=`Weak GPS (±${Math.round(a)} m). Waiting for a better fix.`;m.className='msg warn';return}
+  m.textContent=NATIVE?'Recording. You can lock the phone; it keeps going until you tap Stop.':'Recording. Keep this screen open. GPS stops if you switch apps or lock the phone.';m.className='msg';
   const pt=[+la.toFixed(6),+lo.toFixed(6),Date.now(),Math.round(a)],last=rec.points.at(-1);
   if(last){const d=hav(last,pt);if(d<Math.max(4,a*.5))return;rec.dist+=d}
-  rec.points.push(pt);rec.line.addLatLng([pt[0],pt[1]]);recTick();
+  rec.points.push(pt);rec.line.addLatLng([pt[0],pt[1]]);rec.shadow.addLatLng([pt[0],pt[1]]);recTick();
   if(rec.points.length-rec.lastSave>=5){rec.lastSave=rec.points.length;persistRec()}}
 function endWatch(){if(rec.stopWatch)try{rec.stopWatch()}catch(e){}rec.stopWatch=null;clearInterval(rec.tick)}
 function markSheet(){
   const fix=lastFix;if(!fix)return toast('No GPS fix yet');
-  let ph=null;
-  openSheet(`<h3>Add landmark</h3><p>Pinned where you are now. Describe what you see so anyone can find the way again.</p><textarea id="mNote" rows="3" placeholder="e.g. Turn left after the blue church gate"></textarea><div class="row"><label class="btn wide">Take photo<input type="file" id="mPh" accept="image/*" capture="environment" hidden></label></div><img id="mPrev" class="prev" hidden alt=""><div class="row"><button class="btn wide" id="mNo">Cancel</button><button class="btn pri wide" id="mOk">Save landmark</button></div>`);
-  setTimeout(()=>$('#mNote')?.focus(),50);
+  let ph=null;const n=rec.marks.length+1;
+  openSheet(`<h3>Landmark ${n}</h3><p>Pinned where you are now, ${fD(rec.dist)} from the start. Describe what you see so anyone can find the way.</p><textarea id="mNote" rows="3" placeholder="e.g. Turn left after the blue church gate"></textarea><div class="row"><label class="btn wide">Take a photo<input type="file" id="mPh" accept="image/*" capture="environment" hidden></label></div><img id="mPrev" class="prev" hidden alt=""><div class="row"><button class="btn wide" id="mNo">Cancel</button><button class="btn pri wide" id="mOk">Save landmark</button></div>`);
+  setTimeout(()=>$('#mNote')?.focus(),60);
   $('#mPh').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{ph=await photoFrom(f);const im=$('#mPrev');im.src=ph.th;im.hidden=false}catch(x){toast(x.message)}};
-  $('#mNo').onclick=closeSheet;
-  $('#mOk').onclick=()=>{const m={lat:+fix.lat.toFixed(6),lng:+fix.lng.toFixed(6),note:$('#mNote').value.trim(),at:rec.dist,t:Date.now()};if(ph){m._src=ph.src;m.th=ph.th}rec.marks.push(m);markDot(m);closeSheet();persistRec();toast('Landmark saved')}}
+  $('#mNo').onclick=()=>closeSheet();
+  $('#mOk').onclick=()=>{const m={lat:+fix.lat.toFixed(6),lng:+fix.lng.toFixed(6),note:$('#mNote').value.trim(),at:rec.dist,t:Date.now()};if(ph){m._src=ph.src;m.th=ph.th}rec.marks.push(m);markDot(m,rec.marks.length);closeSheet();persistRec();toast(`Landmark ${rec.marks.length} saved`)}}
 function stopFlow(){
   const n=rec.points.length,can=n>=2;const def=rec.plotId||'__new';const tgt=rec.plotId&&find(rec.plotId);
-  sheet.dataset.lock='1';
-  openSheet(`<h3>${can?'Save this route':'Not enough GPS points'}</h3><p>${fD(rec.dist)} · ${n} points · ${rec.marks.length} landmark${rec.marks.length===1?'':'s'}</p>
-  ${can?`<label class="f" for="sName">Route name</label><input id="sName" value="Route ${esc(fDate(Date.now()))}">
-  <label class="f" for="sPlot">Save to</label><select id="sPlot"><option value="__new">New plot…</option>${plots.map(p=>`<option value="${esc(p.id)}"${p.id===def?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  openSheet(`<h3>${can?'Save this route':'Not enough GPS points'}</h3><p>${fD(rec.dist)} in ${fT((rec.paused?rec.pauseAt:Date.now())-rec.t0-rec.pausedMs)}, with ${rec.marks.length} landmark${rec.marks.length===1?'':'s'}.</p>
+  ${can?`<label class="f" for="sPlot">Save it to</label><select id="sPlot"><option value="__new">A new plot</option>${plots.map(p=>`<option value="${esc(p.id)}"${p.id===def?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
   <div id="sNewW"><label class="f" for="sNew">New plot name</label><input id="sNew" placeholder="e.g. Ogidi land behind the school"></div>
-  <label class="chk"><input type="checkbox" id="sLoc" ${!tgt||tgt.lat==null?'checked':''}> Set the plot's location to where I stopped</label>`:'<p>Move a little further in open sky so GPS can record your path.</p>'}
-  <div class="row"><button class="btn danger wide" id="sDis">Discard</button><button class="btn wide" id="sKeep">Keep recording</button>${can?'<button class="btn pri wide" id="sOk">Save</button>':''}</div>`);
+  <label class="f" for="sName">Route name</label><input id="sName" value="Route of ${esc(fDate(Date.now()))}">
+  <label class="chk"><input type="checkbox" id="sLoc" ${!tgt||tgt.lat==null?'checked':''}> Put the plot's pin where I stopped</label>`:'<p>Move a little further in open sky so GPS can record your path.</p>'}
+  <div class="row"><button class="btn danger" id="sDis">Discard</button><button class="btn wide" id="sKeep">Keep recording</button>${can?'<button class="btn pri wide" id="sOk">Save route</button>':''}</div>`,{lock:true});
   const tog=()=>{const w=$('#sNewW');if(w)w.hidden=$('#sPlot').value!=='__new'};
   if(can){tog();$('#sPlot').onchange=()=>{tog();const p=find($('#sPlot').value);$('#sLoc').checked=!p||p.lat==null}}
-  const unlock=()=>{delete sheet.dataset.lock;closeSheet()};
-  $('#sKeep').onclick=unlock;
-  $('#sDis').onclick=async()=>{unlock();if(await ask('Throw away this recording?','Discard',true))finishRec(null);else stopFlow()};
+  $('#sKeep').onclick=()=>closeSheet();
+  $('#sDis').onclick=async()=>{closeSheet();if(await ask('Throw away this recording?','Discard',true))finishRec(null);else stopFlow()};
   if(can)$('#sOk').onclick=async()=>{
-    const pid=$('#sPlot').value;const p=pid==='__new'?newPlot($('#sNew').value.trim()||'Plot '+fDate(Date.now())):find(pid);
+    const pid=$('#sPlot').value;const p=pid==='__new'?newPlot($('#sNew').value.trim()||'Plot of '+fDate(Date.now())):find(pid);
     const end=rec.points.at(-1),now=rec.paused?rec.pauseAt:Date.now(),setLoc=$('#sLoc').checked,name=$('#sName').value.trim()||'Route';
-    unlock();
+    closeSheet();
     const marks=[];for(const m of rec.marks){const k={...m};if(k._src){k.img=uid();await store.putImg({id:k.img,plotId:p.id,src:k._src});delete k._src}marks.push(k)}
     p.routes.unshift({id:uid(),name,created:rec.t0,points:rec.points,marks,dist:rec.dist,dur:now-rec.t0-rec.pausedMs,by:me?me.email:''});
     if(setLoc){p.lat=end[0];p.lng=end[1]}
@@ -514,7 +693,7 @@ $('#v-rec').addEventListener('click',e=>{const a=e.target.closest('[data-act]')?
 const gd={on:false,plotId:null,r:null,cum:[],stopWatch:null};
 async function startGo(pid,rid){
   const p=find(pid),r=p&&p.routes.find(x=>x.id===rid);if(!r||r.points.length<2)return;
-  if(!NATIVE&&!window.isSecureContext)return toast('GPS needs the app opened over https',5000);
+  if(!NATIVE&&!window.isSecureContext)return toast('GPS needs LandTrail opened from an https address',5000);
   Object.assign(gd,{on:true,plotId:pid,r,cum:[0]});for(let i=1;i<r.points.length;i++)gd.cum.push(gd.cum[i-1]+hav(r.points[i-1],r.points[i]));
   $('#gStart').href=gdir(r.points[0][0],r.points[0][1]);
   nav('go');fit(drawPlot(p,plotL,rid));plotL.addTo(map);follow=false;
@@ -526,10 +705,10 @@ function onGoFix(la,lo,a){
   const left=gd.cum.at(-1)-gd.cum[bi];
   $('#gLeft').textContent=fD(left);$('#gOff').textContent=fD(bd);$('#gAcc').textContent='±'+Math.round(a)+' m';
   const m=$('#gMsg');
-  if(bd>200&&bi===0){m.textContent='You are far from the start. Use Google Maps to reach the blue start dot first.';m.className='msg warn'}
+  if(bd>200&&bi===0){m.textContent='You are far from the start. Use Google Maps to reach the blue Start tag first.';m.className='msg warn'}
   else if(bd>Math.max(60,a*1.5)){m.textContent='You have left the recorded route. Head back to the yellow line.';m.className='msg warn'}
-  else if(left<40){m.textContent='You are at the end of the route. The land should be right here.';m.className='msg'}
-  else{const next=gd.r.marks.filter(k=>(k.at||0)>gd.cum[bi]).sort((x,y)=>x.at-y.at)[0];m.textContent=next?`Next landmark in ~${fD(next.at-gd.cum[bi])}: ${next.note||'landmark'}`:'On route. Follow the arrows.';m.className='msg'}
+  else if(left<40){m.textContent='You have reached the end of the route. The land is here.';m.className='msg'}
+  else{const ms=gd.r.marks,k=ms.findIndex(x=>(x.at||0)>gd.cum[bi]);m.textContent=k>=0?`Landmark ${k+1} in about ${fD(ms[k].at-gd.cum[bi])}: ${ms[k].note||'no description'}`:'On the route. Follow the arrows.';m.className='msg'}
   if(follow)map.panTo(me2)}
 function exitGo(){if(gd.stopWatch)try{gd.stopWatch()}catch(e){}gd.stopWatch=null;gd.on=false;awake(false);history.back()}
 $('#v-go').addEventListener('click',e=>{if(e.target.closest('[data-act="exitGo"]'))exitGo()});
@@ -538,38 +717,37 @@ $('#v-go').addEventListener('click',e=>{if(e.target.closest('[data-act="exitGo"]
 const X=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 function kml(ps){
   const pm=(n,d,geo,st)=>`<Placemark><name>${X(n)}</name>${d?`<description>${X(d)}</description>`:''}<styleUrl>#${st}</styleUrl>${geo}</Placemark>`;
-  const body=ps.map(p=>{const desc=[p.notes,...p.contacts.map(c=>[c.name,c.role,c.phone].filter(Boolean).join(' – '))].filter(Boolean).join('\n');
+  const body=ps.map(p=>{const desc=[p.size,p.notes,...p.contacts.map(c=>[c.name,c.role,c.phone].filter(Boolean).join(', '))].filter(Boolean).join('\n');
     let s=p.lat!=null?pm(p.name,desc,`<Point><coordinates>${p.lng},${p.lat},0</coordinates></Point>`,'plot'):'';
-    p.routes.forEach(r=>{if(r.points.length>1)s+=pm(`${p.name} – ${r.name}`,`${fD(r.dist||0)} recorded ${fDate(r.created)}`,`<LineString><tessellate>1</tessellate><coordinates>${r.points.map(q=>q[1]+','+q[0]+',0').join(' ')}</coordinates></LineString>`,'route');
-      r.marks.forEach(m=>{s+=pm(m.note||'Landmark',`On the way to ${p.name}, ${fD(m.at||0)} from start`,`<Point><coordinates>${m.lng},${m.lat},0</coordinates></Point>`,'mark')})});
+    if(p.corners.length>=3){const ring=[...p.corners,p.corners[0]].map(q=>q[1]+','+q[0]+',0').join(' ');s+=pm(`${p.name} boundary`,`${fN(areaM2(p.corners))} m²`,`<Polygon><outerBoundaryIs><LinearRing><coordinates>${ring}</coordinates></LinearRing></outerBoundaryIs></Polygon>`,'bound')}
+    p.routes.forEach(r=>{if(r.points.length>1)s+=pm(`${p.name}: ${r.name}`,`${fD(r.dist||0)}, recorded ${fDate(r.created)}`,`<LineString><tessellate>1</tessellate><coordinates>${r.points.map(q=>q[1]+','+q[0]+',0').join(' ')}</coordinates></LineString>`,'route');
+      r.marks.forEach((m,i)=>{s+=pm(`${i+1}. ${m.note||'Landmark'}`,`On the way to ${p.name}, ${fD(m.at||0)} from the start`,`<Point><coordinates>${m.lng},${m.lat},0</coordinates></Point>`,'mark')})});
     return `<Folder><name>${X(p.name)}</name>${s}</Folder>`}).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>LandTrail plots</name><Style id="plot"><IconStyle><color>ff2c37c4</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/paddle/red-circle.png</href></Icon></IconStyle></Style><Style id="mark"><IconStyle><color>ff008aff</color><Icon><href>http://maps.google.com/mapfiles/kml/paddle/orange-circle.png</href></Icon></IconStyle></Style><Style id="route"><LineStyle><color>ff00c4ff</color><width>5</width></LineStyle></Style>${body}</Document></kml>`}
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>LandTrail plots</name><Style id="plot"><IconStyle><color>ff1d41a8</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/paddle/red-diamond.png</href></Icon></IconStyle></Style><Style id="mark"><IconStyle><color>ff1ac2ff</color><Icon><href>http://maps.google.com/mapfiles/kml/paddle/ylw-circle.png</href></Icon></IconStyle></Style><Style id="route"><LineStyle><color>ff1ac2ff</color><width>5</width></LineStyle></Style><Style id="bound"><LineStyle><color>ff1d41a8</color><width>3</width></LineStyle><PolyStyle><color>401d41a8</color></PolyStyle></Style>${body}</Document></kml>`}
 function gpx(p){const t=ms=>new Date(ms).toISOString();
-  const w=[p.lat!=null?`<wpt lat="${p.lat}" lon="${p.lng}"><name>${X(p.name)}</name></wpt>`:'',...p.routes.flatMap(r=>r.marks.map(m=>`<wpt lat="${m.lat}" lon="${m.lng}"><name>${X(m.note||'Landmark')}</name></wpt>`))].join('');
+  const w=[p.lat!=null?`<wpt lat="${p.lat}" lon="${p.lng}"><name>${X(p.name)}</name></wpt>`:'',...p.corners.map((q,i)=>`<wpt lat="${q[0]}" lon="${q[1]}"><name>Corner ${i+1}</name></wpt>`),...p.routes.flatMap(r=>r.marks.map((m,i)=>`<wpt lat="${m.lat}" lon="${m.lng}"><name>${X(`${i+1}. ${m.note||'Landmark'}`)}</name></wpt>`))].join('');
   const tr=p.routes.filter(r=>r.points.length>1).map(r=>`<trk><name>${X(r.name)}</name><trkseg>${r.points.map(q=>`<trkpt lat="${q[0]}" lon="${q[1]}"><time>${t(q[2])}</time></trkpt>`).join('')}</trkseg></trk>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="LandTrail" xmlns="http://www.topografix.com/GPX/1/1">${w}${tr}</gpx>`}
 function stamp(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-async function backup(){toast('Preparing backup…');const images=[];
+async function backup(){toast('Preparing the backup…');const images=[];
   for(const p of plots){const ids=[...p.photos.map(x=>x.id),...p.routes.flatMap(r=>r.marks.map(m=>m.img).filter(Boolean))];
     for(const id of ids){try{const v=await store.getImg(id);if(v)images.push({id,plotId:p.id,src:v.src})}catch(e){}}}
-  giveFile(`landtrail-backup-${stamp()}.json`,JSON.stringify({app:'LandTrail',v:2,at:Date.now(),plots,images}),'application/json')}
-async function restore(f){try{const d=JSON.parse(await f.text());const ps=Array.isArray(d)?d:d.plots;if(!Array.isArray(ps))throw new Error('Not a LandTrail backup');let n=0;
+  giveFile(`landtrail-backup-${stamp()}.json`,JSON.stringify({app:'LandTrail',v:3,at:Date.now(),plots,images}),'application/json')}
+async function restore(f){try{const d=JSON.parse(await f.text());const ps=Array.isArray(d)?d:d.plots;if(!Array.isArray(ps))throw new Error('This is not a LandTrail backup');let n=0;
   const imgs=Array.isArray(d.images)?d.images:[];
   for(const q of ps){if(!q||typeof q.id!=='string')continue;const p=norm(Object.assign(newPlot(),q));
-    for(const ph of p.photos){if(ph.src){const s=ph.src;delete ph.src;if(!ph.id)ph.id=uid();imgs.push({id:ph.id,plotId:p.id,src:s});if(!ph.th){try{ph.th=shrink(await loadImg(s),160,.55)}catch(e){}}}}
+    for(const ph of p.photos){if(ph.src){const s=ph.src;delete ph.src;if(!ph.id)ph.id=uid();imgs.push({id:ph.id,plotId:p.id,src:s});if(!ph.th){try{ph.th=shrink(await loadImg(s),200,.6)}catch(e){}}}}
     p.routes.forEach(r=>r.marks.forEach(m=>{if(m.photo){m.img=uid();imgs.push({id:m.img,plotId:p.id,src:m.photo});m.th=m.th||m.photo;delete m.photo}}));
     const ex=find(p.id);if(ex&&(ex.updated||0)>=(p.updated||0))continue;
     for(const im of imgs.filter(x=>x.plotId===p.id))if(safeImg(im.src))await store.putImg({id:im.id,plotId:p.id,src:im.src});
     await store.put(p);plots=plots.filter(x=>x.id!==p.id);plots.push(p);n++}
-  sortP();toast(`Restored ${n} plot${n===1?'':'s'}`);show(cur.v,cur.id)}catch(x){toast('Restore failed: '+x.message,5000)}}
-async function menu(){let est='';try{const e=await navigator.storage.estimate();est=` Using ${(e.usage/1048576).toFixed(1)} MB on this phone.`}catch(x){}
-  const acct=store.mode==='cloud'?`<p>Signed in as <b>${esc(me.email)}</b>. Plots sync to your team's Google cloud.</p><div class="row"><button class="btn wide" id="mTeam">Team</button><button class="btn wide" id="mOut">Sign out</button></div>`
-    :CFG?`<p>Plots are on this phone only.</p><div class="row"><button class="btn pri wide" id="mIn">Sign in to sync with your team</button></div>`:'';
-  openSheet(`<h3>LandTrail</h3><p>${plots.length} plot${plots.length===1?'':'s'}.${est}</p>${acct}
-  <div class="row"><button class="btn wide" id="mBk">Back up to a file</button><button class="btn wide" id="mRs">Restore a file</button></div>
-  <div class="row"><button class="btn wide" id="mKml">All plots as KML</button><button class="btn wide" id="mHelp">How it works</button></div>
-  <div class="row"><button class="btn wide" id="mX">Close</button></div>`);
-  $('#mX').onclick=closeSheet;
+  toast(`Restored ${n} plot${n===1?'':'s'}`);show(cur.v,cur.id)}catch(x){toast('Restore failed: '+x.message,5000)}}
+async function menu(){let est='';try{const e=await navigator.storage.estimate();est=`${(e.usage/1048576).toFixed(1)} MB stored on this device.`}catch(x){}
+  const acct=store.mode==='cloud'?`<div class="menu-acct"><b>${esc(me.email)}</b><span class="hint" style="display:block;margin:2px 0 0">Plots sync to your team's Google cloud.</span></div><div class="row" style="margin-top:0"><button class="btn wide" id="mTeam">Team</button><button class="btn wide" id="mOut">Sign out</button></div>`
+    :CFG?`<div class="menu-acct"><b>On this device only</b><span class="hint" style="display:block;margin:2px 0 0">Sign in to share plots with your team and keep them safe if you lose your phone.</span></div><div class="row" style="margin-top:0"><button class="btn pri wide" id="mIn">Sign in with Google</button></div>`:'';
+  openSheet(`<h3>LandTrail</h3><p>${plots.length} plot${plots.length===1?'':'s'}. ${est}</p>${acct}
+  <div class="row"><button class="btn wide" id="mBk">Back up to a file</button><button class="btn wide" id="mRs">Restore from a file</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn wide" id="mKml">All plots as KML</button><button class="btn wide" id="mHelp">How LandTrail works</button></div>`);
   if($('#mTeam'))$('#mTeam').onclick=teamSheet;
   if($('#mOut'))$('#mOut').onclick=signOutAll;
   if($('#mIn'))$('#mIn').onclick=async()=>{closeSheet();await DB.kvDel('localOnly');store.stop();authView('loading');try{const u=await initCloud();if(u)await enterCloud(u);else authView('signin')}catch(e){authView('signin')}};
@@ -577,26 +755,28 @@ async function menu(){let est='';try{const e=await navigator.storage.estimate();
   $('#mRs').onclick=()=>{closeSheet();$('#restoreIn').value='';$('#restoreIn').click()};
   $('#mKml').onclick=()=>{closeSheet();giveFile(`landtrail-all-${stamp()}.kml`,kml(plots),'application/vnd.google-earth.kml+xml')};
   $('#mHelp').onclick=help}
-function help(){openSheet(`<div class="help"><h3>How it works</h3><ol>
-  <li><b>Record a route</b> from the last place Google Maps can take you (a junction, a known building) to the land. Tap <b>+ Landmark</b> at turns and take photos.</li>
-  <li>${NATIVE?'In this Android app, recording keeps going with the screen off or while you use other apps. A notification shows while it records. Tap Stop in LandTrail to end it.':'In the browser, keep the screen on and LandTrail in front while recording. Install the Android app to record with the screen off.'}</li>
-  <li>Next time: <b>Google Maps to route start</b> gets you to where the recording began, then <b>Follow my route</b> shows the yellow trail and your blue dot the rest of the way.</li>
-  <li>When you are signed in, every plot, photo and route is saved to your team's Google cloud. Everyone on the team sees the same plots. Lose your phone? Install LandTrail, sign in with the same Google account, and it all comes back.</li>
-  <li>To see every plot inside Google Maps: menu → <b>All plots as KML</b>. On a computer, open mymaps.google.com → Create a new map → Import → pick the file. It then appears in the Google Maps app under <b>Saved → Maps</b>.</li>
-  <li>Map tiles you have viewed are kept for offline use. Open a plot on Wi‑Fi before a trip so its satellite view is saved.</li></ol>
-  <div class="row"><button class="btn pri wide" id="hX">Got it</button></div></div>`);$('#hX').onclick=closeSheet}
+function help(){openSheet(`<div class="help"><h3>How LandTrail works</h3><ol>
+  <li><b>Record a route</b> from the last place Google Maps can take you, like a junction or a known building, to the land. Add a landmark at every turn and take a photo.</li>
+  <li>${NATIVE?'In this Android app, recording keeps going with the screen off or while you use other apps. A notification shows while it records. Tap Stop in LandTrail to end it.':'In the browser, keep the screen on and LandTrail open while recording. The Android app can record with the screen off.'}</li>
+  <li>Next time, <b>Drive to start</b> opens Google Maps to where your recording began. Then <b>Follow route</b> shows the yellow trail, your blue dot and the next landmark.</li>
+  <li>Walk the edge of the land and mark each corner beacon under <b>Boundary</b>. LandTrail works out the size in square metres, plots and acres.</li>
+  <li><b>Share directions</b> sends someone the start point, your numbered landmarks and who to call, ready for WhatsApp.</li>
+  <li>When you are signed in, every plot, photo and route saves to your team's Google cloud. Lose your phone, sign in on a new one, and it all comes back.</li>
+  <li>Map tiles you have looked at stay saved for offline use. Open a plot on Wi‑Fi before a trip.</li></ol>
+  <div class="row"><button class="btn pri wide" id="hX">Got it</button></div></div>`);$('#hX').onclick=()=>closeSheet()}
 $('#menuBtn').onclick=()=>{if(rec.on||gd.on)return toast('Finish this route first');menu()};
 $('#restoreIn').addEventListener('change',e=>{const f=e.target.files[0];if(f)restore(f)});
 
 /* ---------- Google sign-in and team ---------- */
-const GLOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-3.9 7-9.7 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.7c-2 1.4-4.7 2.3-8.6 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+const GLOGO='<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-3.9 7-9.7 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.7c-2 1.4-4.7 2.3-8.6 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+const ART=`<svg class="art" viewBox="0 0 340 150" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.13)" stroke-width="1.5"><path d="M-10 128c60-30 110 10 170-20s120-60 190-40"/><path d="M-10 96c70-25 120 5 180-25s110-50 180-30"/><path d="M-10 64c80-20 120 0 180-25s100-40 180-25"/><path d="M-10 32c80-18 130-4 190-22s100-26 170-14"/></g><path d="M14 138c30-6 30-34 62-40s40-30 76-30 44-30 84-26 38-12 52-16" fill="none" stroke="#0A1F18" stroke-width="12" stroke-linecap="round" opacity=".6"/><path d="M14 138c30-6 30-34 62-40s40-30 76-30 44-30 84-26 38-12 52-16" fill="none" stroke="#FFC21A" stroke-width="6" stroke-linecap="round"/><g font-family="Archivo,sans-serif" font-weight="800" font-size="12" text-anchor="middle"><circle cx="76" cy="98" r="11" fill="#FFC21A" stroke="#10211A" stroke-width="2"/><text x="76" y="102" fill="#1E1600">1</text><circle cx="152" cy="68" r="11" fill="#FFC21A" stroke="#10211A" stroke-width="2"/><text x="152" y="72" fill="#1E1600">2</text><circle cx="236" cy="42" r="11" fill="#FFC21A" stroke="#10211A" stroke-width="2"/><text x="236" y="46" fill="#1E1600">3</text></g><rect x="281" y="15" width="20" height="20" rx="3" transform="rotate(45 291 25)" fill="#A8411D" stroke="#fff" stroke-width="4"/></svg>`;
 function authView(kind){
   const box=$('#authBox');const local='<button class="btn ghost" id="auLocal">Use on this phone only</button>';
-  const txt={loading:`<h2>LandTrail</h2><p>Checking your account…</p>`,
-    signin:`<h2>Your land, on every phone</h2><p>Sign in with Google. Your team's plots, photos and routes are saved to the cloud, so a lost phone loses nothing.</p><button class="btn gbtn" id="auIn">${GLOGO} Sign in with Google</button>${local}`,
-    notmember:`<h2>Not on the team yet</h2><p>You are signed in as <b>${esc(me&&me.email)}</b>. Ask the team owner to add this email in LandTrail → menu → Team, then tap Try again.</p><button class="btn gbtn" id="auRetry">Try again</button><button class="btn ghost" id="auOut">Use a different Google account</button>${local}`,
-    offline:`<h2>No connection</h2><p>Connect to the internet once to sign in. After that, LandTrail works offline and syncs when you are back online.</p><button class="btn gbtn" id="auRetry">Try again</button>${local}`}[kind];
-  box.innerHTML=`<img src="icon-192.png" alt="">${txt}`;show('auth');
+  const txt={loading:`<h2>Find your land again.</h2><p>Checking your account…</p>`,
+    signin:`<h2>Find your land again.</h2><p>Record the way to every plot, with landmarks, photos and the people who know it. Sign in with Google so your team sees the same plots, and nothing is lost with a phone.</p><button class="btn gbtn" id="auIn">${GLOGO} Sign in with Google</button>${local}`,
+    notmember:`<h2>Not on the team yet.</h2><p>You are signed in as <b>${esc(me&&me.email)}</b>. Ask the team owner to add this email in LandTrail, under the menu, then Team. Then tap Try again.</p><button class="btn gbtn" id="auRetry">Try again</button><button class="btn ghost" id="auOut">Use a different Google account</button>${local}`,
+    offline:`<h2>No connection.</h2><p>Connect to the internet once to sign in. After that LandTrail works offline and syncs when you are back online.</p><button class="btn gbtn" id="auRetry">Try again</button>${local}`}[kind];
+  box.innerHTML=`${ART}${txt}`;show('auth');
   if($('#auIn'))$('#auIn').onclick=signIn;
   if($('#auRetry'))$('#auRetry').onclick=async()=>{authView('loading');try{if(auth&&auth.currentUser)await enterCloud(auth.currentUser);else authView('signin')}catch(e){authView('offline')}};
   if($('#auOut'))$('#auOut').onclick=async()=>{try{if(NATIVE)await plug('FirebaseAuthentication').signOut()}catch(e){}await fb.signOut(auth);me=null;authView('signin')};
@@ -610,7 +790,7 @@ async function signIn(){try{
     if(NATIVE){const r=await plug('FirebaseAuthentication').signInWithGoogle({skipNativeAuth:true});const tok=r&&r.credential&&r.credential.idToken;if(!tok)throw new Error('Google did not return a sign-in token');await fb.signInWithCredential(auth,fb.GoogleAuthProvider.credential(tok))}
     else await fb.signInWithPopup(auth,new fb.GoogleAuthProvider());
     authView('loading');await enterCloud(auth.currentUser)}
-  catch(e){const c=String(e.code||e.message||e);if(!/cancel|closed-by-user|popup-closed/i.test(c))toast('Sign-in failed: '+c,7000)}}
+  catch(e){const c=String(e.code||e.message||e);if(/popup-blocked/.test(c))toast('Your browser blocked the Google window. Allow pop-ups for this site, then tap Sign in again.',8000);else if(!/cancel|closed-by-user|popup-closed/i.test(c))toast('Sign-in failed: '+c,7000)}}
 async function getTeam(){const ref=fb.doc(db,'config','team');
   try{const s=await withTimeout(fb.getDoc(ref),15000);if(s.exists())return s.data()}
   catch(e){if(e.code==='unavailable'||e.message==='timeout')return'offline';if(e.code!=='permission-denied')throw e}
@@ -621,34 +801,35 @@ async function enterCloud(u){
   if(t==='offline'){if(await DB.kvGet('member')===me.email){team=null;startStore(CloudStore);return}authView('offline');return}
   if(!t){authView('notmember');return}
   team=t;await DB.kvSet('member',me.email);startStore(CloudStore);maybeUpload()}
-function startStore(s){store.stop();store=s;$('#sync').textContent='';s.start(onPlots);history.replaceState({v:'home'},'');booted=true;show('home');resumeCheck()}
+function startStore(s){store.stop();store=s;setSync('');s.start(onPlots);history.replaceState({v:'home'},'');booted=true;show('home');resumeCheck();
+  if(navigator.permissions&&!NATIVE)navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locateOnce(true)}).catch(()=>{})}
 async function maybeUpload(){const local=await DB.all();if(!local.length||await DB.kvGet('uploaded:'+me.email))return;
-  openSheet(`<h3>Plots on this phone</h3><p>${local.length} plot${local.length===1?' was':'s were'} saved on this phone before you signed in. Add ${local.length===1?'it':'them'} to the team?</p><div class="row"><button class="btn wide" id="upN">Not now</button><button class="btn pri wide" id="upY">Add to team</button></div>`);
+  openSheet(`<h3>Plots on this phone</h3><p>${local.length} plot${local.length===1?' was':'s were'} saved on this phone before you signed in. Add ${local.length===1?'it':'them'} to the team?</p><div class="row"><button class="btn wide" id="upN">Not now</button><button class="btn pri wide" id="upY">Add to the team</button></div>`);
   $('#upN').onclick=async()=>{closeSheet();await DB.kvSet('uploaded:'+me.email,'skip')};
   $('#upY').onclick=async()=>{closeSheet();for(const p of local){for(const im of await DB.imgsOf(p.id))await CloudStore.putImg(im);await CloudStore.put(norm(p))}await DB.kvSet('uploaded:'+me.email,1);toast(`${local.length} plot${local.length===1?'':'s'} added to the team`)}}
 async function teamSheet(){
   if(!team){try{const s=await fb.getDoc(fb.doc(db,'config','team'));team=s.data()}catch(e){return toast('Connect to the internet to see the team')}}
   const own=team.owner===me.email;
-  openSheet(`<h3>Team</h3><p>Everyone here can see and edit every plot. They sign in with the Gmail listed.</p>${team.emails.map(e=>`<div class="person"><b>${esc(e)}</b>${e===team.owner?'<span class="role">Owner</span>':''}${own&&e!==team.owner?`<div class="acts"><button class="mini" data-rm="${esc(e)}">Remove</button></div>`:''}</div>`).join('')}
-  ${own?`<label class="f" for="tE">Add someone's Gmail</label><input id="tE" type="email" placeholder="name@gmail.com" autocapitalize="off"><div class="row"><button class="btn pri wide" id="tAdd">Add to team</button></div>`:'<p>Only the owner can add or remove people.</p>'}
-  <div class="row"><button class="btn wide" id="tX">Close</button></div>`);
-  $('#tX').onclick=closeSheet;
-  const upd=list=>{const t={owner:team.owner,emails:list};toast('Saving…');fb.setDoc(fb.doc(db,'config','team'),t).then(()=>{team=t;toast('Team updated');if(sheetOpen)teamSheet()}).catch(e=>toast('Could not update team: '+(e.code||e.message),6000))};
+  openSheet(`<h3>Team</h3><p>Everyone here sees and edits every plot. They sign in with the Gmail listed.</p>${team.emails.map(e=>`<div class="person"><div><b>${esc(e)}</b>${e===team.owner?'<span class="role">Owner</span>':''}</div>${own&&e!==team.owner?`<button class="mini" data-rm="${esc(e)}">Remove</button>`:'<span></span>'}</div>`).join('')}
+  ${own?`<label class="f" for="tE">Add someone's Gmail</label><input id="tE" type="email" placeholder="name@gmail.com" autocapitalize="off" autocomplete="off"><div class="row"><button class="btn pri wide" id="tAdd">Add to the team</button></div>`:'<p>Only the owner can add or remove people.</p>'}
+  <div class="row" style="margin-top:8px"><button class="btn wide" id="tX">Close</button></div>`);
+  $('#tX').onclick=()=>closeSheet();
+  const upd=list=>{const t={owner:team.owner,emails:list};toast('Saving…');fb.setDoc(fb.doc(db,'config','team'),t).then(()=>{team=t;toast('Team updated');if(sheetOpen)teamSheet()}).catch(e=>toast('Could not update the team: '+(e.code||e.message),6000))};
   if(own){$('#tAdd').onclick=()=>{const v=$('#tE').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return toast('Enter a full email address');if(team.emails.includes(v))return toast('Already on the team');upd([...team.emails,v])};
     sb.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const v=b.dataset.rm;if(await ask(`Remove ${v} from the team?`,'Remove',true))upd(team.emails.filter(x=>x!==v));else teamSheet()})}}
-async function signOutAll(){closeSheet();if(!(await ask('Sign out of LandTrail on this phone? Your plots stay safe in the cloud.','Sign out')))return;
+async function signOutAll(){closeSheet();if(!(await ask('Sign out on this phone?','Sign out',false,'Your plots stay safe in the cloud.')))return;
   store.stop();try{if(NATIVE)await plug('FirebaseAuthentication').signOut()}catch(e){}
   try{await fb.signOut(auth)}catch(e){}try{await fb.terminate(db);await fb.clearIndexedDbPersistence(db)}catch(e){}
   await DB.kvDel('member');location.reload()}
 
 /* ---------- old local data (version 1) moves photos into their own store ---------- */
 async function migrateV1(){const all=await DB.all();for(const p of all){let ch=false;norm(p);
-  for(const ph of p.photos){if(ph.src){if(!ph.id)ph.id=uid();await DB.imgPut({id:ph.id,plotId:p.id,src:ph.src});try{ph.th=shrink(await loadImg(ph.src),160,.55)}catch(e){}delete ph.src;ch=true}}
-  for(const r of p.routes)for(const m of r.marks){if(m.photo){m.img=uid();await DB.imgPut({id:m.img,plotId:p.id,src:m.photo});try{m.th=shrink(await loadImg(m.photo),160,.55)}catch(e){}delete m.photo;ch=true}}
+  for(const ph of p.photos){if(ph.src){if(!ph.id)ph.id=uid();await DB.imgPut({id:ph.id,plotId:p.id,src:ph.src});try{ph.th=shrink(await loadImg(ph.src),200,.6)}catch(e){}delete ph.src;ch=true}}
+  for(const r of p.routes)for(const m of r.marks){if(m.photo){m.img=uid();await DB.imgPut({id:m.img,plotId:p.id,src:m.photo});try{m.th=shrink(await loadImg(m.photo),200,.6)}catch(e){}delete m.photo;ch=true}}
   if(ch)await DB.put(p)}}
 let resumeChecked=false;
 async function resumeCheck(){if(resumeChecked||rec.on)return;resumeChecked=true;try{const pend=await DB.kvGet('rec');if(pend&&pend.points&&pend.points.length){
-  openSheet(`<h3>Unfinished recording</h3><p>${fD(pend.dist||0)} · ${pend.points.length} points · started ${new Date(pend.t0).toLocaleString()}</p><div class="row"><button class="btn danger wide" id="uD">Discard</button><button class="btn pri wide" id="uR">Resume it</button></div>`);
+  openSheet(`<h3>Unfinished recording</h3><p>${fD(pend.dist||0)} with ${pend.points.length} GPS points, started ${new Date(pend.t0).toLocaleString()}.</p><div class="row"><button class="btn danger" id="uD">Discard</button><button class="btn pri wide" id="uR">Resume recording</button></div>`);
   $('#uD').onclick=async()=>{closeSheet();await DB.kvDel('rec')};
   $('#uR').onclick=()=>{closeSheet();startRec(pend.plotId||null,{points:pend.points,marks:pend.marks||[],dist:pend.dist||0,t0:pend.t0||Date.now(),pausedMs:pend.pausedMs||0})}}}catch(e){}}
 
@@ -658,7 +839,6 @@ async function resumeCheck(){if(resumeChecked||rec.on)return;resumeChecked=true;
   try{await DB.open();await migrateV1()}catch(e){toast('Storage is unavailable here: '+e.message,6000)}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if(!NATIVE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-  if(!NATIVE&&!window.isSecureContext)toast('Open this app from an https address so GPS works',6000);
   history.replaceState({v:'home'},'');
   if(CFG&&!(await DB.kvGet('localOnly').catch(()=>null))){
     authView('loading');

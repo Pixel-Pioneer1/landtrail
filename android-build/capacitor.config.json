@@ -3,12 +3,16 @@
   "appName": "LandTrail",
   "webDir": "www",
   "android": {
-    "useLegacyBridge": true
+    "useLegacyBridge": true,
+    "adjustMarginsForEdgeToEdge": "auto"
   },
   "plugins": {
     "FirebaseAuthentication": {
       "skipNativeAuth": true,
-      "providers": ["google.com"]
+      "providers": [
+        "google.com"
+      ]
     }
-  }
+  },
+  "backgroundColor": "#12352A"
 }

@@ -1,12 +1,12 @@
 // LandTrail offline support: keeps the app and the map tiles you have viewed.
-const APP = 'landtrail-app-v2';
+const APP = 'landtrail-app-v3';
 const TILES = 'landtrail-tiles-v1';
 const MAX_TILES = 4000;
 const SHELL = [
   './', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png',
   'firebase-config.js', 'lib/firebase.js', 'lib/capacitor.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
+  'lib/leaflet/leaflet.js', 'lib/leaflet/leaflet.css', 'lib/leaflet/images/layers.png', 'lib/leaflet/images/layers-2x.png',
+  'lib/fonts/archivo-latin-wdth-normal.woff2', 'lib/fonts/archivo-latin-ext-wdth-normal.woff2'
 ];
 
 self.addEventListener('install', e => {
