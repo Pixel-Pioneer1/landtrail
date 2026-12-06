@@ -14,10 +14,14 @@ service cloud.firestore {
       allow create: if signedIn() && email() == 'ugoeneh287@gmail.com'
         && request.resource.data.owner == email()
         && request.resource.data.emails == [email()];
-      allow update: if isOwner()
-        && request.resource.data.owner == resource.data.owner
-        && resource.data.owner in request.resource.data.emails
-        && request.resource.data.emails.size() <= 50;
+      // The owner manages the list; any other member may only remove themselves (leave the team).
+      allow update: if (isOwner()
+          && request.resource.data.owner == resource.data.owner
+          && resource.data.owner in request.resource.data.emails
+          && request.resource.data.emails.size() <= 50)
+        || (isMember() && email() != resource.data.owner
+          && request.resource.data.owner == resource.data.owner
+          && request.resource.data.emails == resource.data.emails.removeAll([email()]));
     }
     match /plots/{plotId} {
       allow read, delete: if isMember();

@@ -747,7 +747,9 @@ async function menu(){let est='';try{const e=await navigator.storage.estimate();
     :CFG?`<div class="menu-acct"><b>On this device only</b><span class="hint" style="display:block;margin:2px 0 0">Sign in to share plots with your team and keep them safe if you lose your phone.</span></div><div class="row" style="margin-top:0"><button class="btn pri wide" id="mIn">Sign in with Google</button></div>`:'';
   openSheet(`<h3>LandTrail</h3><p>${plots.length} plot${plots.length===1?'':'s'}. ${est}</p>${acct}
   <div class="row"><button class="btn wide" id="mBk">Back up to a file</button><button class="btn wide" id="mRs">Restore from a file</button></div>
-  <div class="row" style="margin-top:8px"><button class="btn wide" id="mKml">All plots as KML</button><button class="btn wide" id="mHelp">How LandTrail works</button></div>`);
+  <div class="row" style="margin-top:8px"><button class="btn wide" id="mKml">All plots as KML</button><button class="btn wide" id="mHelp">How LandTrail works</button></div>
+  <div class="row" style="margin-top:8px"><a class="mini" href="https://pixel-pioneer1.github.io/landtrail/privacy.html" target="_blank" rel="noopener">Privacy policy</a>${store.mode==='cloud'?'<button class="mini" id="mDel">Delete my account</button>':''}</div>`);
+  if($('#mDel'))$('#mDel').onclick=deleteAccount;
   if($('#mTeam'))$('#mTeam').onclick=teamSheet;
   if($('#mOut'))$('#mOut').onclick=signOutAll;
   if($('#mIn'))$('#mIn').onclick=async()=>{closeSheet();await DB.kvDel('localOnly');store.stop();authView('loading');try{const u=await initCloud();if(u)await enterCloud(u);else authView('signin')}catch(e){authView('signin')}};
@@ -817,6 +819,18 @@ async function teamSheet(){
   const upd=list=>{const t={owner:team.owner,emails:list};toast('Saving…');fb.setDoc(fb.doc(db,'config','team'),t).then(()=>{team=t;toast('Team updated');if(sheetOpen)teamSheet()}).catch(e=>toast('Could not update the team: '+(e.code||e.message),6000))};
   if(own){$('#tAdd').onclick=()=>{const v=$('#tE').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return toast('Enter a full email address');if(team.emails.includes(v))return toast('Already on the team');upd([...team.emails,v])};
     sb.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const v=b.dataset.rm;if(await ask(`Remove ${v} from the team?`,'Remove',true))upd(team.emails.filter(x=>x!==v));else teamSheet()})}}
+async function deleteAccount(){closeSheet();const own=team&&team.owner===me.email;
+  if(!(await ask('Delete your LandTrail account?','Delete account',true,own?'Your sign-in is deleted. You own the team, so the team and its plots stay for the others. To erase all team data as well, use the request form in the privacy policy.':'Your sign-in is deleted and you leave the team. Plots you added stay with the team.')))return;
+  try{
+    if(!own&&team){try{await withTimeout(fb.setDoc(fb.doc(db,'config','team'),{owner:team.owner,emails:team.emails.filter(e=>e!==me.email)}),15000)}catch(e){}}
+    const u=auth.currentUser;
+    try{await fb.deleteUser(u)}catch(e){if(e.code!=='auth/requires-recent-login')throw e;
+      if(NATIVE){const r=await plug('FirebaseAuthentication').signInWithGoogle({skipNativeAuth:true});await fb.reauthenticateWithCredential(u,fb.GoogleAuthProvider.credential(r.credential.idToken))}else await fb.reauthenticateWithPopup(u,new fb.GoogleAuthProvider());
+      await fb.deleteUser(u)}
+    store.stop();try{if(NATIVE)await plug('FirebaseAuthentication').signOut()}catch(e){}
+    try{await fb.terminate(db);await fb.clearIndexedDbPersistence(db)}catch(e){}
+    await DB.kvDel('member');toast('Your account is deleted');setTimeout(()=>location.reload(),1500)
+  }catch(e){toast('Could not delete the account: '+(e.code||e.message),7000)}}
 async function signOutAll(){closeSheet();if(!(await ask('Sign out on this phone?','Sign out',false,'Your plots stay safe in the cloud.')))return;
   store.stop();try{if(NATIVE)await plug('FirebaseAuthentication').signOut()}catch(e){}
   try{await fb.signOut(auth)}catch(e){}try{await fb.terminate(db);await fb.clearIndexedDbPersistence(db)}catch(e){}

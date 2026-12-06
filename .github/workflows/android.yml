@@ -71,8 +71,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/LandTrail.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/LandTrail.aab"
 
       - name: Publish the APK
         if: env.SKIP_APK != '1'
@@ -80,13 +81,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="app-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" LandTrail.apk \
+          gh release create "$TAG" LandTrail.apk LandTrail.aab \
             --title "LandTrail Android build ${GITHUB_RUN_NUMBER}" \
-            --notes "Install LandTrail.apk on Android. Built from ${GITHUB_SHA::7}." \
+            --notes "Install LandTrail.apk on Android. LandTrail.aab is for uploading to Google Play. Built from ${GITHUB_SHA::7}." \
             --latest
 
       - uses: actions/upload-artifact@v4
         if: env.SKIP_APK != '1'
         with:
           name: LandTrail-apk
-          path: LandTrail.apk
+          path: |
+            LandTrail.apk
+            LandTrail.aab
