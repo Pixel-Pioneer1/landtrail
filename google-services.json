@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "685979855953",
+    "project_id": "landtrail-9abca",
+    "storage_bucket": "landtrail-9abca.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:685979855953:android:6f49b366355262bd381c70",
+        "android_client_info": {
+          "package_name": "com.talelibrary.landtrail"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "685979855953-nf4qfd33dc14rdpkf9m7o5s72vacft0a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.talelibrary.landtrail",
+            "certificate_hash": "d990a99782d933c83fabfe113a5d6812c0ff3fb9"
+          }
+        },
+        {
+          "client_id": "685979855953-d2a1ljcniqnvo316t3t0sc4n4i6hmp79.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDIc4bqHNHt_STlM2uGoxoZwbgTBavxITQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "685979855953-d2a1ljcniqnvo316t3t0sc4n4i6hmp79.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

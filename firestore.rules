@@ -11,7 +11,7 @@ service cloud.firestore {
 
     match /config/team {
       allow get: if isMember();
-      allow create: if signedIn() && email() == 'OWNER_GMAIL'
+      allow create: if signedIn() && email() == 'ugoeneh287@gmail.com'
         && request.resource.data.owner == email()
         && request.resource.data.emails == [email()];
       allow update: if isOwner()
