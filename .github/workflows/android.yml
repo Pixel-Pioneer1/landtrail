@@ -58,12 +58,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Add the KEYSTORE_PASSWORD secret in Settings > Secrets and variables > Actions."
-            exit 1
+            echo "::warning::Skipping the APK: add the KEYSTORE_PASSWORD secret in Settings > Secrets and variables > Actions."
+            echo "SKIP_APK=1" >> "$GITHUB_ENV"
+            exit 0
           fi
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in keystore.jks.enc -out android/app/landtrail.jks -pass env:KEYSTORE_PASSWORD
 
       - name: Build the APK
+        if: env.SKIP_APK != '1'
         working-directory: android-build/android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -73,6 +75,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/LandTrail.apk"
 
       - name: Publish the APK
+        if: env.SKIP_APK != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,6 +86,7 @@ jobs:
             --latest
 
       - uses: actions/upload-artifact@v4
+        if: env.SKIP_APK != '1'
         with:
           name: LandTrail-apk
           path: LandTrail.apk
