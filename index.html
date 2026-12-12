@@ -133,6 +133,9 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:14
       <button class="btn hv wide" data-act="rec"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg>Record a route</button>
       <button class="btn pri wide" data-act="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New plot</button>
     </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn wide" data-act="pinpoint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Pinpoint where I am</button>
+    </div>
     <div class="bk-head"><h2 id="bkTitle">Your plots</h2><select id="sortSel" aria-label="Sort plots"><option value="recent">Recently changed</option><option value="near">Nearest first</option><option value="name">Name</option></select></div>
     <input id="q" type="search" placeholder="Search names, people, phone numbers, notes" aria-label="Search plots">
     <ul class="plots" id="list"></ul>
@@ -252,6 +255,8 @@ dialog.sheet[open]::backdrop{background:rgb(6 18 13/.55)}
 .sb .row{margin-top:18px}
 .sb .big{width:100%;border-radius:14px;display:block;margin:4px 0 8px;min-height:160px;background:var(--soft);object-fit:contain;max-height:60dvh}
 .prev{max-width:150px;border-radius:12px;margin-top:10px;display:block}
+.ppnum{font-size:clamp(26px,8vw,34px);line-height:1.05;font-stretch:68%;font-weight:850;font-variant-numeric:tabular-nums;margin:12px 0 4px;overflow-wrap:anywhere;user-select:all}
+.ppacc{color:var(--mute);font-size:15px;margin:0 0 6px}
 .toast{position:fixed;inset:auto auto auto 50%;top:calc(68px + env(safe-area-inset-top));translate:-50% 0;margin:0;border:0;z-index:3000;background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;max-width:min(90vw,520px);width:max-content;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 .toast:not(:popover-open):not(.on){display:none}
 .help ol{padding-left:22px}.help li{margin:8px 0}
@@ -487,7 +492,41 @@ $('#q').addEventListener('input',renderList);
 $('#list').addEventListener('click',e=>{const c=e.target.closest('[data-open]');if(c)nav('plot',c.dataset.open)});
 $('#v-home').addEventListener('click',async e=>{const a=e.target.closest('[data-act]')?.dataset.act;
   if(a==='new'){const n=await prompt2('Name this plot','','e.g. Nkwelle, 2 plots by the stream','Create plot');if(!n)return;const p=newPlot(n);await save(p);nav('plot',p.id)}
-  if(a==='rec')startRec(null)});
+  if(a==='rec')startRec(null);
+  if(a==='pinpoint')pinpoint('Pinpoint where you are',pinSaveSheet)});
+
+/* ---------- pinpoint: exact coordinates of where you stand ---------- */
+// Watches GPS for a few seconds and keeps the most accurate fix. 6 decimal places is about 10 cm,
+// so the numbers are as exact as the phone's GPS can give. Paste them into Google Maps to get back here.
+const llText=(la,lo)=>`${(+la).toFixed(6)}, ${(+lo).toFixed(6)}`;
+function pinpoint(title,onUse){
+  if(!NATIVE&&!navigator.geolocation)return toast('No GPS access here');
+  if(!NATIVE&&!window.isSecureContext)return toast('GPS needs LandTrail opened from an https address',5000);
+  let best=null,stop=null,done=false;
+  const halt=()=>{done=true;if(stop){const s=stop;stop=null;s()}};
+  openSheet(`<h3>${esc(title)}</h3><p id="ppMsg">Getting a GPS fix. Stand still, in open sky if you can.</p><div class="ppnum" id="ppNum">&ndash;</div><p class="ppacc" id="ppAcc"></p><div class="row"><button class="btn wide" id="ppNo">Cancel</button><button class="btn pri wide" id="ppOk" disabled>Use this spot</button></div>`,{onClose:halt});
+  const use=()=>{if(!best||done)return;halt();const fx={lat:+best.la.toFixed(6),lng:+best.lo.toFixed(6),acc:Math.max(1,Math.round(best.a))};closeSheet();onUse(fx)};
+  $('#ppNo').onclick=()=>closeSheet();$('#ppOk').onclick=use;
+  geoWatch(false,(la,lo,a)=>{if(done)return;showMe(la,lo,a);if(!best||a<best.a)best={la,lo,a};
+      const n=$('#ppNum'),ac=$('#ppAcc'),m=$('#ppMsg'),ok=$('#ppOk');if(!n)return;
+      n.textContent=llText(best.la,best.lo);ac.textContent=`Accurate to about ±${Math.round(best.a)} m`;
+      m.textContent=best.a<=10?'Good fix. Tap Use this spot, or wait a moment for a sharper one.':'Still sharpening. Wait a few seconds for a better fix.';ok.disabled=false;
+      if(best.a<=3)use()},
+    e=>{const m=$('#ppMsg');if(m)m.textContent=geoErr(e,1)}).then(s=>{if(done)s();else stop=s}).catch(e=>{const m=$('#ppMsg');if(m)m.textContent='GPS could not start: '+(e.message||e)})}
+function pinSaveSheet(fx){
+  const t=llText(fx.lat,fx.lng);
+  openSheet(`<h3>Your pinpoint</h3><div class="ppnum">${esc(t)}</div><p class="ppacc">Accurate to about ±${fx.acc} m. Paste these numbers into Google Maps to find this exact spot.</p>
+  <div class="row" style="margin-top:10px"><button class="btn wide" id="psCopy">Copy numbers</button><a class="btn wide" href="${gpin(fx.lat,fx.lng)}" target="_blank" rel="noopener">Open in Google Maps</a></div>
+  <label class="f" for="psPlot">Save it to</label><select id="psPlot"><option value="__new">A new place</option>${plots.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (moves its pin)</option>`).join('')}</select>
+  <div id="psNewW"><label class="f" for="psName">Name</label><input id="psName" placeholder="e.g. Gate of the Nkwelle land" autocomplete="off"></div>
+  <div class="row"><button class="btn wide" id="psNo">Don't save</button><button class="btn pri wide" id="psOk">Save pinpoint</button></div>`);
+  const tog=()=>{$('#psNewW').hidden=$('#psPlot').value!=='__new'};tog();$('#psPlot').onchange=tog;
+  $('#psCopy').onclick=()=>copyText(t,'Coordinates copied');
+  $('#psNo').onclick=()=>closeSheet();
+  $('#psOk').onclick=async()=>{const pid=$('#psPlot').value;
+    const p=pid==='__new'?newPlot($('#psName').value.trim()||'Pinpoint of '+new Date().toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):find(pid);
+    if(!p)return;if(pid!=='__new'&&p.lat!=null&&!await ask(`Move the pin of ${p.name} here?`,'Move pin',false,`Its old pin was ${llText(p.lat,p.lng)}.`)){pinSaveSheet(fx);return}
+    p.lat=fx.lat;p.lng=fx.lng;p.pinAcc=fx.acc;closeSheet();await save(p);nav('plot',p.id);toast('Pinpoint saved')}}
 
 /* ---------- plot page ---------- */
 const DOCS=[['survey','Survey plan'],['receipt','Purchase receipt'],['deed','Deed of assignment'],['agreement','Family or community agreement'],['cofo','Certificate of Occupancy (C of O)'],['consent',"Governor's consent"]];
@@ -500,7 +539,7 @@ function renderPlot(p,keepMap){
   v.innerHTML=`<div class="mapslot" id="plotMap"></div><div class="pad">
   <div class="tblock">
     <h2>${esc(p.name)}</h2>
-    ${p.lat!=null?`<div class="coord"><span>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}</span><button class="mini" data-act="copyLL">Copy</button><a class="mini" href="${gpin(p.lat,p.lng)}" target="_blank" rel="noopener">Open in Google Maps</a></div>`:`<p class="hint" style="margin-top:10px">No pin yet. Record a route to the land, or set the pin below.</p>`}
+    ${p.lat!=null?`<div class="coord"><span>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.pinAcc?` (±${esc(p.pinAcc)} m)`:''}</span><button class="mini" data-act="copyLL">Copy</button><a class="mini" href="${gpin(p.lat,p.lng)}" target="_blank" rel="noopener">Open in Google Maps</a><a class="mini" href="${gdir(p.lat,p.lng)}" target="_blank" rel="noopener">Directions</a></div>`:`<p class="hint" style="margin-top:10px">No pin yet. Record a route to the land, or set the pin below.</p>`}
     ${p.by?`<p class="byline">Last changed by ${esc(p.by)} on ${fDate(p.updated)}</p>`:''}
   </div>
   <div class="go">${start?`<a class="btn pri" target="_blank" rel="noopener" href="${gdir(start[0],start[1])}">${IC.nav}Drive to start</a><button class="btn hv" data-act="follow" data-r="${esc(r0.id)}">${IC.trail}Follow route</button>`
@@ -619,9 +658,9 @@ function locSheet(p){openSheet(`<h3>${p.lat!=null?'Move the pin':'Set the pin'}<
   <label class="f" for="lTxt">Coordinates</label><input id="lTxt" placeholder="6.152341, 6.786512" value="${p.lat!=null?p.lat.toFixed(6)+', '+p.lng.toFixed(6):''}" inputmode="decimal">
   <div class="row"><button class="btn wide" id="lNo">Cancel</button><button class="btn wide" id="lOk">Save coordinates</button></div>`);
   $('#lNo').onclick=()=>closeSheet();
-  $('#lOk').onclick=async()=>{const ll=parseLL($('#lTxt').value);if(!ll)return toast('Write it like 6.152341, 6.786512');[p.lat,p.lng]=ll;closeSheet();await save(p);renderPlot(p)};
-  $('#lGps').onclick=()=>{toast('Getting GPS. Stand still.');navigator.geolocation.getCurrentPosition(async q=>{const c=q.coords;if(c.accuracy>60)toast(`GPS is rough (±${Math.round(c.accuracy)} m). Saved anyway; try again in open sky.`,5000);p.lat=+c.latitude.toFixed(6);p.lng=+c.longitude.toFixed(6);closeSheet();await save(p);renderPlot(p)},e=>geoErr(e),{enableHighAccuracy:true,timeout:30000,maximumAge:0})};
-  $('#lTap').onclick=()=>{closeSheet();tapCorners=null;$('#v-plot').scrollTo({top:0});toast('Tap the map where the land is',5000);map.once('click',async ev=>{p.lat=+ev.latlng.lat.toFixed(6);p.lng=+ev.latlng.lng.toFixed(6);await save(p);renderPlot(p,true);toast('Pin saved')})}}
+  $('#lOk').onclick=async()=>{const ll=parseLL($('#lTxt').value);if(!ll)return toast('Write it like 6.152341, 6.786512');[p.lat,p.lng]=ll;delete p.pinAcc;closeSheet();await save(p);renderPlot(p)};
+  $('#lGps').onclick=()=>pinpoint('Pin '+p.name+' where you are',async fx=>{const q=find(p.id)||p;q.lat=fx.lat;q.lng=fx.lng;q.pinAcc=fx.acc;await save(q);renderPlot(q);toast(`Pin saved (±${fx.acc} m)`)});
+  $('#lTap').onclick=()=>{closeSheet();tapCorners=null;$('#v-plot').scrollTo({top:0});toast('Tap the map where the land is',5000);map.once('click',async ev=>{p.lat=+ev.latlng.lat.toFixed(6);p.lng=+ev.latlng.lng.toFixed(6);delete p.pinAcc;await save(p);renderPlot(p,true);toast('Pin saved')})}}
 
 /* ---------- recording ---------- */
 const rec={on:false,paused:false,plotId:null,points:[],marks:[],dist:0,t0:0,pausedMs:0,pauseAt:0,stopWatch:null,line:null,shadow:null,tick:null,lastSave:0};
@@ -680,7 +719,7 @@ function stopFlow(){
     closeSheet();
     const marks=[];for(const m of rec.marks){const k={...m};if(k._src){k.img=uid();await store.putImg({id:k.img,plotId:p.id,src:k._src});delete k._src}marks.push(k)}
     p.routes.unshift({id:uid(),name,created:rec.t0,points:rec.points,marks,dist:rec.dist,dur:now-rec.t0-rec.pausedMs,by:me?me.email:''});
-    if(setLoc){p.lat=end[0];p.lng=end[1]}
+    if(setLoc){p.lat=end[0];p.lng=end[1];p.pinAcc=end[3]}
     await save(p);finishRec(p.id);toast('Route saved')}}
 async function finishRec(pid){endWatch();rec.on=false;awake(false);$('#recdot').classList.remove('on');await DB.kvDel('rec').catch(()=>{});liveL.clearLayers();
   if(pid){history.replaceState({v:'plot',id:pid},'');show('plot',pid)}else history.back()}
