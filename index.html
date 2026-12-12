@@ -11,6 +11,14 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="lib/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="lib/leaflet/leaflet.css">
+<script>
+/* Display settings from Menu > Settings: text size, icon size, font and theme. Applied before the first paint. */
+(function(){var P={};try{P=JSON.parse(localStorage.getItem('lt-prefs')||'{}')||{}}catch(e){}
+var F={archivo:'Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',phone:'system-ui,-apple-system,Roboto,"Segoe UI",sans-serif',serif:'"Noto Serif",Georgia,"Times New Roman",serif',mono:'"Roboto Mono","Noto Sans Mono",ui-monospace,monospace'};
+var r=document.documentElement;window.LT_FONTS=F;r.style.setProperty('--fs',P.fs||1);r.style.setProperty('--is',P.is||1);r.style.setProperty('--font',F[P.font]||F.archivo);
+r.dataset.theme=P.theme==='light'||P.theme==='system'?(P.theme==='light'?'light':''):'dark';if(!r.dataset.theme)delete r.dataset.theme;
+try{var L=JSON.parse(localStorage.getItem('lt-lock')||'null');if(L&&L.hash)r.classList.add('locked')}catch(e){}})();
+</script>
 <style>
 /* LandTrail — "the surveyor's field book".
    Colour: bush green (ground), laterite (beacons), hi-vis yellow (trail + record), you-blue (live position).
@@ -25,7 +33,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-stretch:100%;overflow-x:clip;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(16px*var(--fs,1))/1.5 var(--font);font-stretch:100%;overflow-x:clip;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -34,24 +42,24 @@ button,input,select,textarea{font:inherit;color:inherit}
 <body>
 <style>
 .top{background:var(--bush);color:#fff;display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 4px) 6px 4px;min-height:56px;flex:none;position:relative;z-index:1000}
-.top h1{font-size:23px;line-height:1;margin:0 6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-stretch:72%;font-weight:800}
-.ib{background:none;border:0;color:#fff;min-width:44px;height:44px;border-radius:12px;font-size:22px;cursor:pointer;display:grid;place-items:center}
-.ib svg{width:24px;height:24px}
+.top h1{font-size:calc(23px*var(--fs,1));line-height:1;margin:0 6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-stretch:72%;font-weight:800}
+.ib{background:none;border:0;color:#fff;min-width:44px;height:44px;border-radius:12px;font-size:calc(22px*var(--fs,1));cursor:pointer;display:grid;place-items:center}
+.ib svg{width:calc(24px*var(--is,1));height:calc(24px*var(--is,1))}
 :focus-visible{outline:3px solid var(--hv);outline-offset:2px}
-.sync{display:flex;align-items:center;gap:6px;font-size:13px;color:#cfe0d6;white-space:nowrap}
+.sync{display:flex;align-items:center;gap:6px;font-size:calc(13px*var(--fs,1));color:#cfe0d6;white-space:nowrap}
 .sync:empty{display:none}
 .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dot,#7fd19b)}
-.recdot{display:none;align-items:center;gap:6px;font-size:13px;font-weight:700;background:var(--hv);color:var(--hv-ink);padding:5px 10px;border-radius:99px}
+.recdot{display:none;align-items:center;gap:6px;font-size:calc(13px*var(--fs,1));font-weight:700;background:var(--hv);color:var(--hv-ink);padding:5px 10px;border-radius:99px}
 .recdot.on{display:flex}
 .recdot::before{content:"";width:8px;height:8px;border-radius:50%;background:#C0281A;animation:bl 1s infinite}
 @keyframes bl{50%{opacity:.25}}
 </style>
 <header class="top">
   <button class="ib" id="back" aria-label="Back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <h1 id="title">LandTrail</h1>
+  <h1 id="title">Land<span class="tr">Trail</span></h1>
   <span class="sync" id="sync"></span>
   <span class="recdot" id="recdot">Recording</span>
-  <button class="ib" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+  <button class="ib" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
 
 <style>
@@ -62,16 +70,16 @@ main{flex:1;position:relative;overflow:hidden}
 .mapslot{height:46vh;min-height:250px;position:relative;background:#22352c}
 .grow{flex:1;height:auto;min-height:0}
 #mapwrap{position:absolute;inset:0}
-#map{position:absolute!important;inset:0;background:#22352c;font-family:Archivo,system-ui,sans-serif}
+#map{position:absolute!important;inset:0;background:#22352c;font-family:var(--font)}
 .locate{position:absolute;right:12px;bottom:34px;z-index:900;width:48px;height:48px;border-radius:14px;border:0;background:var(--panel);color:var(--you);box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;display:grid;place-items:center}
-.locate svg{width:24px;height:24px}
+.locate svg{width:calc(24px*var(--is,1));height:calc(24px*var(--is,1))}
 .leaflet-bar a{background:var(--panel);color:var(--ink);border-color:var(--line)}
 .leaflet-control-layers{background:var(--panel);color:var(--ink);border-radius:12px!important}
-.leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.7)!important}
+.leaflet-control-attribution{font-size:calc(10px*var(--fs,1));background:rgba(255,255,255,.7)!important}
 .pad{padding:18px max(4vw,16px) calc(48px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;font-stretch:90%;font-size:16px;text-decoration:none;cursor:pointer;text-align:center;line-height:1.15;color:var(--ink)}
-.btn svg{width:20px;height:20px;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;font-stretch:90%;font-size:calc(16px*var(--fs,1));text-decoration:none;cursor:pointer;text-align:center;line-height:1.15;color:var(--ink)}
+.btn svg{width:calc(20px*var(--is,1));height:calc(20px*var(--is,1));flex:none}
 .btn.pri{background:light-dark(var(--bush),#246B52);color:#fff;border-color:light-dark(var(--bush),#246B52)}
 .btn.hv{background:var(--hv);color:var(--hv-ink);border-color:var(--hv)}
 .btn.danger{color:var(--danger);border-color:transparent;background:transparent}
@@ -79,22 +87,22 @@ main{flex:1;position:relative;overflow:hidden}
 .btn.wide{flex:1 1 140px}
 .btn:active{transform:translateY(1px)}
 .btn[disabled]{opacity:.5}
-.mini{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);font-size:14px;font-weight:700;font-stretch:90%;text-decoration:none;cursor:pointer;color:var(--ink);white-space:nowrap}
-input[type=search],input[type=text],input[type=tel],input[type=email],input[type=date],input:not([type]),select,textarea{width:100%;font-size:16px;padding:12px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
+.mini{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);font-size:calc(14px*var(--fs,1));font-weight:700;font-stretch:90%;text-decoration:none;cursor:pointer;color:var(--ink);white-space:nowrap}
+input[type=search],input[type=text],input[type=tel],input[type=email],input[type=date],input:not([type]),select,textarea{width:100%;font-size:calc(16px*var(--fs,1));padding:12px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
 input:focus,select:focus,textarea:focus{border-color:var(--bush-2);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--hv) 55%,transparent)}
 textarea{resize:vertical}
-label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:14px 0 5px}
-.chk{display:flex;gap:12px;align-items:center;margin:10px 0;font-size:16px;cursor:pointer}
+label.f{display:block;font-size:calc(14px*var(--fs,1));font-weight:600;color:var(--mute);margin:14px 0 5px}
+.chk{display:flex;gap:12px;align-items:center;margin:10px 0;font-size:calc(16px*var(--fs,1));cursor:pointer}
 .chk input{width:22px;height:22px;accent-color:var(--bush-2);flex:none}
-.hint{color:var(--mute);font-size:15px;margin:4px 0 12px}
+.hint{color:var(--mute);font-size:calc(15px*var(--fs,1));margin:4px 0 12px}
 </style>
 <main>
 <style>
 #v-auth{background:var(--bush);color:#fff}
 .auth{display:flex;flex-direction:column;justify-content:center;min-height:100%;max-width:480px}
 .auth svg.art{width:100%;max-width:340px;height:auto;margin:0 0 22px -6px}
-.auth h2{font-size:clamp(40px,11vw,58px);line-height:.95;margin:0 0 14px;font-stretch:68%;font-weight:850}
-.auth p{color:#cfe0d6;margin:0 0 22px;font-size:17px;max-width:36ch}
+.auth h2{font-size:calc(clamp(40px,11vw,58px)*var(--fs,1));line-height:.95;margin:0 0 14px;font-stretch:68%;font-weight:850}
+.auth p{color:#cfe0d6;margin:0 0 22px;font-size:calc(17px*var(--fs,1));max-width:36ch}
 .auth .btn{width:100%;margin-top:10px}
 .auth .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
 .gbtn{background:#fff;color:#1f1f1f;border-color:#fff}
@@ -108,87 +116,85 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:14
 .book .pad{padding-top:10px}
 .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 14px}
 .bk-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:24px 0 10px}
-.bk-head h2{font-size:28px;line-height:1;margin:0;font-stretch:72%;font-weight:800}
-.bk-head select{width:auto;padding:8px 10px;font-size:14px;border-radius:10px}
+.bk-head h2{font-size:calc(28px*var(--fs,1));line-height:1;margin:0;font-stretch:72%;font-weight:800}
+.bk-head select{width:auto;padding:8px 10px;font-size:calc(14px*var(--fs,1));border-radius:10px}
 .plots{list-style:none;margin:6px 0 0;padding:0}
 .prow{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;padding:12px 2px;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;color:var(--ink)}
 .plots li:last-child .prow{border-bottom:0}
 .thumb{width:60px;height:60px;border-radius:12px;object-fit:cover;display:block;background:var(--soft)}
 .thumb.none{display:grid;place-items:center;color:var(--mute)}
-.thumb.none svg{width:26px;height:26px}
-.prow b{display:block;font-size:20px;line-height:1.1;font-stretch:76%;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.prow .ps{display:block;color:var(--mute);font-size:14px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.prow .pd{font-size:20px;font-stretch:72%;font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.prow .pd small{display:block;font-size:12px;font-stretch:100%;font-weight:500;color:var(--mute)}
-.flag{display:inline-block;font-size:12px;font-weight:700;font-stretch:100%;padding:1px 8px;border-radius:99px;background:var(--hv);color:var(--hv-ink);margin-left:6px;vertical-align:2px}
+.thumb.none svg{width:calc(26px*var(--is,1));height:calc(26px*var(--is,1))}
+.prow b{display:block;font-size:calc(20px*var(--fs,1));line-height:1.1;font-stretch:76%;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .ps{display:block;color:var(--mute);font-size:calc(14px*var(--fs,1));margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .pd{font-size:calc(20px*var(--fs,1));font-stretch:72%;font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.prow .pd small{display:block;font-size:calc(12px*var(--fs,1));font-stretch:100%;font-weight:500;color:var(--mute)}
+.flag{display:inline-block;font-size:calc(12px*var(--fs,1));font-weight:700;font-stretch:100%;padding:1px 8px;border-radius:99px;background:var(--hv);color:var(--hv-ink);margin-left:6px;vertical-align:2px}
 .empty-state{padding:22px 0 10px}
-.empty-state h3{font-size:30px;line-height:1;margin:0 0 8px;font-stretch:72%;font-weight:800}
+.empty-state h3{font-size:calc(30px*var(--fs,1));line-height:1;margin:0 0 8px;font-stretch:72%;font-weight:800}
 .empty-state p{color:var(--mute);margin:0;max-width:42ch}
 </style>
 <section class="view" id="v-home" hidden>
   <div class="mapslot home-map" id="homeMap"></div>
   <div class="book"><div class="pad">
     <div class="grab" aria-hidden="true"></div>
-    <div class="row">
-      <button class="btn hv wide" data-act="rec"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg>Record a route</button>
-      <button class="btn pri wide" data-act="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New plot</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button class="btn wide" data-act="pinpoint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Pinpoint where I am</button>
+    <div class="tiles n3">
+      <button class="tile t-rec" data-act="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>Record a route</button>
+      <button class="tile t-go" data-act="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>New plot</button>
+      <button class="tile t-dark" data-act="pinpoint"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Pinpoint where I am</button>
     </div>
     <div class="bk-head"><h2 id="bkTitle">Your plots</h2><select id="sortSel" aria-label="Sort plots"><option value="recent">Recently changed</option><option value="near">Nearest first</option><option value="name">Name</option></select></div>
-    <input id="q" type="search" placeholder="Search names, people, phone numbers, notes" aria-label="Search plots">
+    <div class="searchw"><input id="q" type="search" placeholder="Search plots, people, phone numbers, notes" aria-label="Search plots"></div>
     <ul class="plots" id="list"></ul>
   </div></div>
 </section>
 
 <style>
 .tblock{padding-top:20px}
-.tblock h2{font-size:clamp(32px,9vw,46px);line-height:.98;margin:0;font-stretch:68%;font-weight:850;overflow-wrap:anywhere}
-.coord{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
-.coord .mini{min-height:32px;font-size:13px}
-.byline{color:var(--mute);font-size:13px;margin:6px 0 0}
+.tblock h2{font-size:calc(clamp(32px,9vw,46px)*var(--fs,1));line-height:.98;margin:0;font-stretch:68%;font-weight:850;overflow-wrap:anywhere}
+.coord{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;color:var(--mute);font-size:calc(15px*var(--fs,1));font-variant-numeric:tabular-nums}
+.coord .mini{min-height:32px;font-size:calc(13px*var(--fs,1))}
+.byline{color:var(--mute);font-size:calc(13px*var(--fs,1));margin:6px 0 0}
 .go{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0 10px}
 .go:empty{display:none}
-.go .btn{min-height:56px;font-size:17px}
+.go .btn{min-height:56px;font-size:calc(17px*var(--fs,1))}
 .go .btn:only-child{grid-column:1/-1}
 .tools{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
 .tools::-webkit-scrollbar{display:none}
 .tools .mini{flex:none}
 .sec{margin-top:34px}
-.sec>h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:25px;line-height:1;margin:0 0 12px;font-stretch:72%;font-weight:800}
-.sec>h3 .mini{font-stretch:90%;font-size:14px;line-height:1}
+.sec>h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:calc(25px*var(--fs,1));line-height:1;margin:0 0 12px;font-stretch:72%;font-weight:800}
+.sec>h3 .mini{font-stretch:90%;font-size:calc(14px*var(--fs,1));line-height:1}
 .strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin}
 .ph{flex:none;width:132px;height:132px;padding:0;border:0;border-radius:14px;overflow:hidden;cursor:pointer;background:var(--soft);scroll-snap-align:start}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.addph{display:grid;place-items:center;color:var(--mute);border:2px dashed var(--line);background:none;font-weight:700;font-size:14px}
+.addph{display:grid;place-items:center;color:var(--mute);border:2px dashed var(--line);background:none;font-weight:700;font-size:calc(14px*var(--fs,1))}
 .steps{list-style:none;margin:0;padding:0}
 .steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .steps li:last-child{border-bottom:0}
 .steps .n{width:30px;height:30px;border-radius:50%;background:var(--hv);color:var(--hv-ink);display:grid;place-items:center;font-weight:800;font-stretch:80%}
 .steps .n.end{background:var(--laterite);border:3px solid var(--panel);outline:1.5px solid var(--laterite);border-radius:4px;transform:rotate(45deg) scale(.78)}
-.steps small{display:block;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.steps small{display:block;color:var(--mute);font-size:calc(13px*var(--fs,1));font-variant-numeric:tabular-nums}
 .steps img{display:block;width:96px;height:72px;object-fit:cover;border-radius:8px;margin-top:6px}
 .person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .person:last-of-type{border-bottom:0}
-.person b{font-size:17px}
-.person .role{display:block;color:var(--mute);font-size:14px}
+.person b{font-size:calc(17px*var(--fs,1))}
+.person .role{display:block;color:var(--mute);font-size:calc(14px*var(--fs,1))}
 .person .num{display:block;font-variant-numeric:tabular-nums;white-space:nowrap}
 .person .acts{display:flex;gap:6px;grid-column:1/-1;flex-wrap:wrap}
 .area{background:var(--bush);color:#fff;border-radius:18px;padding:16px 18px;margin-bottom:12px}
-.area b{display:block;font-size:46px;line-height:1;font-stretch:64%;font-weight:850;font-variant-numeric:tabular-nums}
-.area span{display:block;color:#cfe0d6;font-size:15px;margin-top:6px}
+.area b{display:block;font-size:calc(46px*var(--fs,1));line-height:1;font-stretch:64%;font-weight:850;font-variant-numeric:tabular-nums}
+.area span{display:block;color:#cfe0d6;font-size:calc(15px*var(--fs,1));margin-top:6px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 .two .full{grid-column:1/-1}
 .docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 16px;margin-top:2px}
 .route{padding:12px 0;border-bottom:1px solid var(--line)}
 .route:last-of-type{border-bottom:0}
-.route b{font-size:18px;font-stretch:80%;font-weight:800}
-.route .meta{color:var(--mute);font-size:14px}
+.route b{font-size:calc(18px*var(--fs,1));font-stretch:80%;font-weight:800}
+.route .meta{color:var(--mute);font-size:calc(14px*var(--fs,1))}
 .route .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.ghostlist{color:var(--mute);font-size:15px;margin:0}
+.ghostlist{color:var(--mute);font-size:calc(15px*var(--fs,1));margin:0}
 .cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
-.cbar span{flex:1;color:var(--mute);font-size:15px}
+.cbar span{flex:1;color:var(--mute);font-size:calc(15px*var(--fs,1))}
 </style>
 <section class="view" id="v-plot" hidden></section>
 
@@ -196,43 +202,52 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:14
 .panel{flex:none;background:var(--bush);color:#fff;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
 .counter{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
 .counter b{display:block;font-variant-numeric:tabular-nums;line-height:.9;white-space:nowrap;font-stretch:62%;font-weight:850}
-.counter .big b{font-size:clamp(46px,15vw,72px);color:var(--hv)}
-.counter .sm b{font-size:clamp(24px,7vw,32px)}
-.counter span{display:block;font-size:13px;color:#cfe0d6;margin-top:6px}
-.msg{margin:12px 0;font-size:15px;color:#cfe0d6;min-height:1.5em}
+.counter .big b{font-size:calc(clamp(46px,15vw,72px)*var(--fs,1));color:var(--hv)}
+.counter .sm b{font-size:calc(clamp(24px,7vw,32px)*var(--fs,1))}
+.counter span{display:block;font-size:calc(13px*var(--fs,1));color:#cfe0d6;margin-top:6px}
+.msg{margin:12px 0;font-size:calc(15px*var(--fs,1));color:#cfe0d6;min-height:1.5em}
 .msg.warn{color:var(--hv);font-weight:700}
 .panel .btn{border-color:rgba(255,255,255,.28);background:transparent;color:#fff}
 .panel .btn.hv{background:var(--hv);color:var(--hv-ink);border-color:var(--hv)}
 </style>
 <section class="view full" id="v-rec" hidden>
-  <div class="mapslot grow" id="recMap"></div>
-  <div class="panel">
-    <div class="counter">
-      <div class="big"><b id="rDist">0 m</b><span>covered</span></div>
-      <div class="sm"><b id="rTime">0:00</b><span>time</span></div>
-      <div class="sm"><b id="rAcc">&ndash;</b><span>GPS accuracy</span></div>
-    </div>
-    <p class="msg" id="rMsg">Getting a GPS fix&hellip;</p>
-    <div class="row">
-      <button class="btn wide" data-act="mark">Add landmark</button>
-      <button class="btn wide" data-act="pause" id="rPause">Pause</button>
-      <button class="btn hv wide" data-act="stop">Stop</button>
-    </div>
+  <div class="hud"><div class="counter">
+    <div><b id="rDist">0 m</b><span>Distance</span></div>
+    <div><b id="rTime">0:00</b><span>Time</span></div>
+    <div><b id="rAcc">&ndash;</b><span>GPS</span></div>
+  </div></div>
+  <div class="mapslot grow" id="recMap"><p class="msg" id="rMsg">Getting a GPS fix&hellip;</p></div>
+  <div class="ctrl tiles n3">
+    <button class="tile t-orange" data-act="mark"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4l-1.5 2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg>Add landmark</button>
+    <button class="tile t-dark" data-act="pause" id="rPause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span id="rPauseL">Pause</span></button>
+    <button class="tile t-rec" data-act="stop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
   </div>
 </section>
 
 <section class="view full" id="v-go" hidden>
-  <div class="mapslot grow" id="goMap"></div>
-  <div class="panel">
-    <div class="counter">
-      <div class="big"><b id="gLeft">&ndash;</b><span>left on the route</span></div>
-      <div class="sm"><b id="gOff">&ndash;</b><span>off route</span></div>
-      <div class="sm"><b id="gAcc">&ndash;</b><span>GPS accuracy</span></div>
-    </div>
-    <p class="msg" id="gMsg">Getting a GPS fix&hellip;</p>
-    <div class="row">
-      <a class="btn wide" id="gStart" target="_blank" rel="noopener">Google Maps to the start</a>
-      <button class="btn hv wide" data-act="exitGo">Done</button>
+  <div class="hud"><div class="counter">
+    <div><b id="gLeft">&ndash;</b><span>Left</span></div>
+    <div><b id="gOff">&ndash;</b><span>Off route</span></div>
+    <div><b id="gAcc">&ndash;</b><span>GPS</span></div>
+  </div></div>
+  <div class="mapslot grow" id="goMap"><p class="msg" id="gMsg">Getting a GPS fix&hellip;</p></div>
+  <div class="ctrl tiles n2">
+    <a class="tile t-dark" id="gStart" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Google Maps to the start</a>
+    <button class="tile t-go" data-act="exitGo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-width="2"/><path d="M8 12.5l3 3 5-6"/></svg>Done</button>
+  </div>
+</section>
+
+<section class="view full" id="v-pin" hidden>
+  <div class="mapslot grow" id="pinMap"><span class="accpill" id="ppAcc">Getting a GPS fix&hellip;</span></div>
+  <div class="pinpanel">
+    <div class="llgrid"><div><span>Latitude</span><b id="ppLat">&ndash;</b></div><div><span>Longitude</span><b id="ppLng">&ndash;</b></div></div>
+    <p class="pinmsg" id="ppMsg">Stand still, in open sky if you can.</p>
+    <button class="bigbtn" id="ppUse" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="ppUseL">Use this spot</span></button>
+    <div class="plist">
+      <button class="lrow" data-pp="copy" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy numbers</button>
+      <a class="lrow off" id="ppOpen" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Open in Google Maps</a>
+      <button class="lrow" data-pp="new" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Save as a new place</button>
+      <button class="lrow" data-pp="move" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span id="ppMoveL">Move an existing pin</span></button>
     </div>
   </div>
 </section>
@@ -250,14 +265,14 @@ dialog.sheet[open]::backdrop{background:rgb(6 18 13/.55)}
 @starting-style{dialog.sheet[open]::backdrop{background:rgb(6 18 13/0)}}
 .sb{padding:12px 18px calc(20px + env(safe-area-inset-bottom))}
 .sb::before{content:"";display:block;width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 14px}
-.sb h3{margin:0 0 6px;font-size:28px;line-height:1.02;font-stretch:72%;font-weight:800}
-.sb p{margin:6px 0;color:var(--mute);font-size:15px}
+.sb h3{margin:0 0 6px;font-size:calc(28px*var(--fs,1));line-height:1.02;font-stretch:72%;font-weight:800}
+.sb p{margin:6px 0;color:var(--mute);font-size:calc(15px*var(--fs,1))}
 .sb .row{margin-top:18px}
 .sb .big{width:100%;border-radius:14px;display:block;margin:4px 0 8px;min-height:160px;background:var(--soft);object-fit:contain;max-height:60dvh}
 .prev{max-width:150px;border-radius:12px;margin-top:10px;display:block}
-.ppnum{font-size:clamp(26px,8vw,34px);line-height:1.05;font-stretch:68%;font-weight:850;font-variant-numeric:tabular-nums;margin:12px 0 4px;overflow-wrap:anywhere;user-select:all}
-.ppacc{color:var(--mute);font-size:15px;margin:0 0 6px}
-.toast{position:fixed;inset:auto auto auto 50%;top:calc(68px + env(safe-area-inset-top));translate:-50% 0;margin:0;border:0;z-index:3000;background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;max-width:min(90vw,520px);width:max-content;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.ppnum{font-size:calc(clamp(26px,8vw,34px)*var(--fs,1));line-height:1.05;font-stretch:68%;font-weight:850;font-variant-numeric:tabular-nums;margin:12px 0 4px;overflow-wrap:anywhere;user-select:all}
+.ppacc{color:var(--mute);font-size:calc(15px*var(--fs,1));margin:0 0 6px}
+.toast{position:fixed;inset:auto auto auto 50%;top:calc(68px + env(safe-area-inset-top));translate:-50% 0;margin:0;border:0;z-index:3000;background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:14px;font-size:calc(15px*var(--fs,1));font-weight:600;max-width:min(90vw,520px);width:max-content;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 .toast:not(:popover-open):not(.on){display:none}
 .help ol{padding-left:22px}.help li{margin:8px 0}
 .menu-acct{background:var(--soft);border-radius:14px;padding:12px 14px;margin:12px 0 10px}
@@ -265,19 +280,202 @@ dialog.sheet[open]::backdrop{background:rgb(6 18 13/.55)}
 /* map marks */
 .bcn{position:relative;width:18px;height:18px}
 .bcn i{position:absolute;inset:1px;background:var(--laterite);border:3px solid #fff;transform:rotate(45deg);box-shadow:0 1px 6px rgba(0,0,0,.55);border-radius:3px}
-.bcn b{position:absolute;top:22px;left:50%;translate:-50% 0;white-space:nowrap;font:800 14px/1.05 Archivo,system-ui,sans-serif;font-stretch:75%;color:#fff;text-shadow:0 0 3px #000,0 0 8px #000,0 1px 2px #000}
-.lm{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hv);color:var(--hv-ink);border:2px solid #10211A;font:800 13px/1 Archivo,system-ui,sans-serif;font-stretch:80%}
-.st{display:inline-block;padding:3px 8px;border-radius:99px;background:var(--you);color:#fff;border:2px solid #fff;font:800 12px/1 Archivo,system-ui,sans-serif;font-stretch:85%;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4)}
+.bcn b{position:absolute;top:22px;left:50%;translate:-50% 0;white-space:nowrap;font:800 calc(14px*var(--fs,1))/1.05 var(--font);font-stretch:75%;color:#fff;text-shadow:0 0 3px #000,0 0 8px #000,0 1px 2px #000}
+.lm{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hv);color:var(--hv-ink);border:2px solid #10211A;font:800 calc(13px*var(--fs,1))/1 var(--font);font-stretch:80%}
+.st{display:inline-block;padding:3px 8px;border-radius:99px;background:var(--you);color:#fff;border:2px solid #fff;font:800 calc(12px*var(--fs,1))/1 var(--font);font-stretch:85%;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4)}
 .cnr{width:12px;height:12px;background:#fff;border:3px solid var(--laterite);border-radius:2px}
 .arw i{display:block;width:16px;height:16px;background:#10211A;clip-path:polygon(50% 0,100% 100%,50% 72%,0 100%)}
-.leaflet-popup-content{font:15px/1.4 Archivo,system-ui,sans-serif}
+.leaflet-popup-content{font:calc(15px*var(--fs,1))/1.4 var(--font)}
 .leaflet-popup-content img{max-width:200px;border-radius:8px;display:block;margin-top:6px}
 </style>
 <dialog class="sheet" id="sheet" closedby="any"><div class="sb" id="sheetBody"></div></dialog>
 <div class="toast" id="toast" popover="manual" role="status"></div>
+<div id="lock" role="dialog" aria-modal="true" aria-labelledby="lkT" hidden>
+  <div class="lkin">
+    <div class="logo" aria-hidden="true"></div>
+    <h2 id="lkT">Enter your PIN</h2>
+    <div class="dots" id="lkDots" aria-live="polite"></div>
+    <p class="lkmsg" id="lkMsg"></p>
+    <div class="pad3" id="lkPad"></div>
+    <button class="lklink" id="lkForgot">Forgot PIN?</button>
+  </div>
+</div>
 <input type="file" id="photoIn" accept="image/*" multiple hidden>
 <input type="file" id="restoreIn" accept=".json,application/json" hidden>
 
+<style>
+/* ---------- LandTrail look, version 2: dark field map, bright action tiles, paper cards ---------- */
+:root{--font:Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --bg:light-dark(#EEF2EC,#09120E);--panel:light-dark(#FFFFFF,#141F19);--soft:light-dark(#E3EAE2,#1C2922);
+  --line:light-dark(#D2DBD1,#26352D);--ink:light-dark(#10211A,#EEF3EF);--mute:light-dark(#56685E,#9AAEA2);
+  --bar:light-dark(#12352A,#0D1813);--gold:#F6C21C;--gold-ink:#1E1600;--rec:#E2382D;--go:#2C9C4C;--drive:#1F6FE0;--orange:#E2771C;
+  --tdark:light-dark(#1D2C25,#18241E);--paper:light-dark(#FFFFFF,#F4F0E5);--r:18px}
+body{background:var(--bg)}
+.paper{--bg:#F4F0E5;--panel:#FFFFFF;--soft:#E9E3D4;--line:#DDD5C4;--ink:#13201A;--mute:#5D6B62;--danger:#B3261E;color-scheme:light;color:var(--ink)}
+:root[data-theme=light] .paper,.paper.white{--bg:#FFFFFF}
+/* top bar */
+.top{background:var(--bar);gap:6px}
+.top:has(#back[hidden]) #menuBtn{order:-1}
+.top h1{font-size:calc(24px*var(--fs,1));font-stretch:80%}
+.top h1 .tr{color:var(--gold)}
+.sync{background:rgba(44,156,76,.22);color:#BDF0CB;padding:5px 11px;border-radius:99px;font-weight:700}
+.recdot{background:var(--rec);color:#fff}
+.recdot::before{background:#fff}
+/* tiles: big coloured buttons with the icon above the label */
+.tiles{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tiles.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles.n1{grid-template-columns:1fr}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:calc(78px*var(--is,1));padding:10px 6px;border:0;border-radius:var(--r);
+  font-weight:800;font-stretch:88%;font-size:calc(15px*var(--fs,1));line-height:1.12;text-align:center;text-decoration:none;cursor:pointer;color:#fff;background:var(--tdark);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.tile svg{width:calc(28px*var(--is,1));height:calc(28px*var(--is,1));flex:none}
+.tile:active{transform:translateY(1px)}
+.tile[disabled]{opacity:.5}
+.t-rec{background:var(--rec)}.t-go{background:var(--go)}.t-drive{background:var(--drive)}.t-orange{background:var(--orange)}
+.t-gold{background:var(--gold);color:var(--gold-ink)}.t-dark{background:var(--tdark);color:#fff;border:1.5px solid rgba(255,255,255,.08)}
+/* home */
+.home-map{height:46vh}
+.book{background:var(--bg)}
+.book .tiles{margin-top:2px}
+.searchw{position:relative;margin-top:12px}
+.searchw::before{content:"";position:absolute;left:15px;top:50%;width:18px;height:18px;translate:0 -50%;background:currentColor;opacity:.55;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat}
+.searchw input{border-radius:99px;padding-left:44px;background:var(--panel)}
+.bk-head{margin:22px 0 8px}
+.bk-head select{border-radius:99px;background:var(--panel)}
+.plots{display:grid;gap:10px}
+.prow{background:var(--paper);color:#13201A;border:0;border-radius:var(--r);padding:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);grid-template-columns:calc(72px*var(--is,1)) minmax(0,1fr) auto}
+.plots li:last-child .prow{border-bottom:0}
+.prow .ps{color:#5D6B62}.prow .pd{color:#1E7A3C}.prow .pd small{color:#5D6B62}
+.thumb{width:calc(72px*var(--is,1));height:calc(72px*var(--is,1));border-radius:12px}
+.prow .thumb.none{background:#E9E3D4;color:#5D6B62}
+.empty-state{background:var(--panel);border-radius:var(--r);padding:20px}
+/* plot page */
+#v-plot .pad.paper{background:var(--bg);border-radius:24px 24px 0 0;margin-top:-22px;position:relative;z-index:500;max-width:none}
+#v-plot .pad.paper>*{max-width:760px;margin-left:auto;margin-right:auto}
+#v-plot .mapslot{height:40vh}
+.coord{color:var(--mute)}
+.coord .pinic{width:18px;height:18px;color:var(--drive)}
+.go.tiles{display:grid;margin:16px 0 10px}
+.go.tiles:empty{display:none}
+.tools .mini{border-radius:99px}
+.sec{background:var(--panel);border-radius:var(--r);padding:16px;margin-top:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.sec>h3{font-size:calc(22px*var(--fs,1))}
+.strip .ph{width:calc(104px*var(--is,1));height:calc(104px*var(--is,1));border-radius:12px}
+details.fold>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:800;font-stretch:85%;font-size:calc(19px*var(--fs,1))}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"";margin-left:auto;width:10px;height:10px;border:solid currentColor;border-width:0 2.5px 2.5px 0;rotate:45deg;translate:0 -3px;transition:rotate .2s}
+details.fold[open]>summary::after{rotate:225deg;translate:0 3px}
+details.fold>summary .mini{margin-left:auto}
+details.fold[open]>summary{margin-bottom:8px}
+.area{background:#12352A}
+/* recording and following */
+.hud{flex:none;background:var(--bar);color:#fff;padding:10px 14px}
+.counter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
+.counter>div{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 12px}
+.counter b{font-size:calc(clamp(24px,7.5vw,34px)*var(--fs,1));color:#fff}
+.counter>div:first-child b{color:var(--gold)}
+.counter span{color:#BFD3C7;margin-top:4px}
+#rMsg,#gMsg{position:absolute;left:12px;right:12px;bottom:12px;z-index:900;margin:0;background:rgba(10,20,15,.88);color:#E6EFE9;border-radius:16px;padding:12px 16px;font-weight:700;backdrop-filter:blur(6px);min-height:0}
+#rMsg::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#3DDC74;margin-right:9px;vertical-align:1px;animation:bl 1.2s infinite}
+#rMsg.warn,#gMsg.warn{color:var(--gold)}
+#rMsg.warn::before{background:var(--gold)}
+.ctrl{flex:none;background:var(--bar);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+/* pinpoint screen */
+.accpill{position:absolute;top:14px;left:50%;translate:-50% 0;z-index:900;background:rgba(10,20,15,.88);color:#fff;font-weight:800;padding:9px 18px;border-radius:99px;white-space:nowrap;border:1.5px solid rgba(255,255,255,.15)}
+.accpill.ok{background:rgba(28,110,52,.92)}
+.pinpanel{flex:none;max-height:62%;overflow-y:auto;background:var(--bar);color:#fff;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+.llgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.llgrid>div{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 14px}
+.llgrid span{display:block;font-size:calc(13px*var(--fs,1));color:#BFD3C7}
+.llgrid b{display:block;font-size:calc(27px*var(--fs,1));font-stretch:70%;font-weight:850;font-variant-numeric:tabular-nums;user-select:all;overflow-wrap:anywhere}
+.pinmsg{color:#BFD3C7;font-size:calc(14px*var(--fs,1));margin:10px 2px}
+.bigbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:calc(64px*var(--is,1));border:0;border-radius:var(--r);background:var(--go);color:#fff;font-weight:800;font-stretch:88%;font-size:calc(19px*var(--fs,1));cursor:pointer}
+.bigbtn svg{width:calc(28px*var(--is,1));height:calc(28px*var(--is,1))}
+.bigbtn[disabled]{opacity:.55}
+.bigbtn.done{background:#1E5F35}
+.plist{display:grid;gap:8px;margin-top:12px}
+.lrow{display:flex;align-items:center;gap:14px;width:100%;min-height:calc(50px*var(--is,1));padding:0 16px;border-radius:14px;border:1.5px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:inherit;text-decoration:none;font-weight:700;font-size:calc(16px*var(--fs,1));cursor:pointer;text-align:left}
+.lrow svg{width:calc(22px*var(--is,1));height:calc(22px*var(--is,1));flex:none}
+.lrow[disabled],.lrow.off{opacity:.45;pointer-events:none}
+.lrow.red{color:var(--danger)}
+/* sheets, menu, settings */
+dialog.sheet{background:var(--panel)}
+.btn{border-radius:14px}
+.btn.pri{background:var(--go);border-color:var(--go)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+.btn.dark{background:var(--tdark);border-color:var(--tdark);color:#fff}
+.stack{display:grid;gap:8px;margin-top:16px}
+.stack .btn{width:100%}
+.card{background:var(--soft);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:14px;margin:10px 0}
+.card .big{width:calc(44px*var(--is,1));height:calc(44px*var(--is,1));border-radius:12px;display:grid;place-items:center;background:var(--gold);color:var(--gold-ink);flex:none;min-height:0;margin:0}
+.card .big svg{width:60%;height:60%}
+.card b{display:block;font-size:calc(18px*var(--fs,1))}
+.card span{display:block;color:var(--mute);font-size:calc(14px*var(--fs,1))}
+.avatar{width:calc(42px*var(--is,1));height:calc(42px*var(--is,1));border-radius:50%;display:grid;place-items:center;background:var(--drive);color:#fff;font-weight:800;flex:none;font-size:calc(17px*var(--fs,1))}
+.mrow{display:flex;align-items:center;gap:14px;width:100%;min-height:calc(50px*var(--is,1));padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-weight:600;font-size:calc(16px*var(--fs,1));cursor:pointer;text-decoration:none;text-align:left}
+.mrow:last-child{border-bottom:0}
+.mrow svg{width:calc(22px*var(--is,1));height:calc(22px*var(--is,1));flex:none;color:var(--mute)}
+.mrow.red,.mrow.red svg{color:var(--danger)}
+.member{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.member:last-of-type{border-bottom:0}
+.member b{flex:1;overflow-wrap:anywhere}
+.member .crown{color:var(--gold);width:calc(22px*var(--is,1));height:calc(22px*var(--is,1))}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-width:70px;min-height:calc(44px*var(--is,1));border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;font-stretch:90%;cursor:pointer;color:var(--ink);padding:4px 8px}
+.seg button[aria-pressed=true]{background:var(--go);border-color:var(--go);color:#fff}
+.setsec{margin-top:18px}
+.setsec h4{margin:0 0 8px;font-size:calc(15px*var(--fs,1));color:var(--mute);font-weight:700}
+.preview{background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:6px;display:flex;align-items:center;gap:12px}
+.preview svg{width:calc(26px*var(--is,1));height:calc(26px*var(--is,1));color:var(--go);flex:none}
+.shprev{list-style:none;margin:12px 0 0;padding:0}
+.shprev li{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.shprev li:last-child{border-bottom:0}
+.shprev img{width:calc(54px*var(--is,1));height:calc(54px*var(--is,1));border-radius:10px;object-fit:cover;flex:none}
+.shprev .n{width:calc(28px*var(--is,1));height:calc(28px*var(--is,1));border-radius:50%;background:var(--gold);color:var(--gold-ink);display:grid;place-items:center;font-weight:800;flex:none}
+.shprev small{display:block;color:var(--mute)}
+/* sign-in */
+#v-auth{background:radial-gradient(120% 70% at 50% 0%,#1D4B3B 0%,#0D1813 60%,#07100C 100%)}
+.auth{text-align:center;align-items:center}
+.auth svg.art{margin:0 auto 10px}
+.brand{display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:16px}
+.brand .logo{width:calc(84px*var(--is,1));height:calc(84px*var(--is,1))}
+.brand b{font-size:calc(46px*var(--fs,1));line-height:1;font-stretch:78%;font-weight:850;color:#fff}
+.brand b span{color:var(--gold)}
+.auth h2{font-size:calc(clamp(32px,9vw,44px)*var(--fs,1))}
+.auth p{margin-left:auto;margin-right:auto}
+.auth .gbtn{background:var(--gold);color:var(--gold-ink);border-color:var(--gold);border-radius:99px;min-height:54px}
+.auth .gbtn svg{background:#fff;border-radius:50%;padding:2px;width:26px;height:26px}
+.auth .btn.ghost{border-radius:99px;border-color:var(--gold);min-height:54px}
+/* map marks follow the icon size */
+.bcn,.lm{scale:var(--is,1)}
+/* lock screen */
+#lock{position:fixed;inset:0;z-index:5000;background:radial-gradient(120% 70% at 50% 0%,#1D4B3B 0%,#0D1813 60%,#07100C 100%);color:#fff;display:grid;place-items:center;padding:24px}
+#lock[hidden]{display:none}
+html.locked body>*:not(#lock):not(dialog):not(#toast){visibility:hidden}
+.btn.wa{background:#1FA855;border-color:#1FA855;color:#fff}
+.shprev .n svg{width:60%;height:60%}
+.logo svg{width:100%;height:100%;display:block}
+.pad3 .okk{font-size:calc(20px*var(--fs,1));background:var(--go)}
+.mlist{margin-top:6px}
+html.locked #lock{display:grid}
+.lkin{width:100%;max-width:340px;text-align:center}
+.lkin .logo{width:72px;height:72px;margin:0 auto 10px}
+.lkin h2{margin:0;font-size:calc(26px*var(--fs,1));font-stretch:80%;font-weight:800}
+.dots{display:flex;justify-content:center;gap:14px;margin:22px 0 8px;min-height:18px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.6)}
+.dots i.on{background:var(--gold);border-color:var(--gold)}
+.dots.bad{animation:shake .35s}
+@keyframes shake{25%{translate:-10px 0}75%{translate:10px 0}}
+.lkmsg{min-height:1.5em;color:var(--gold);font-weight:700;margin:4px 0 14px}
+.pad3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pad3 button{aspect-ratio:1.35;border-radius:20px;border:0;background:rgba(255,255,255,.09);color:#fff;font-size:calc(28px*var(--fs,1));font-weight:700;cursor:pointer;display:grid;place-items:center}
+.pad3 button:active{background:rgba(255,255,255,.2)}
+.pad3 button svg{width:calc(30px*var(--is,1));height:calc(30px*var(--is,1))}
+.pad3 button.ghost{background:none}
+.pad3 button[hidden]{visibility:hidden;display:grid!important}
+.lklink{margin-top:18px;background:none;border:0;color:#CFE0D6;text-decoration:underline;font-size:calc(15px*var(--fs,1));cursor:pointer;min-height:44px}
+.pinin{letter-spacing:.4em;font-size:calc(26px*var(--fs,1))!important;text-align:center}
+</style>
 <script src="lib/leaflet/leaflet.js"></script>
 <script src="lib/capacitor.js"></script>
 <script src="firebase-config.js"></script>
@@ -296,8 +494,29 @@ const IC={
   nav:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 19-8-4.5L4 21z"/></svg>',
   trail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c3-1 2-5 6-6s3-5 7-6"/><circle cx="18.5" cy="5.5" r="2"/></svg>',
   locate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
-  land:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l5-9 4 5 3-3 6 7z"/></svg>'
+  land:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l5-9 4 5 3-3 6 7z"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>',
+  phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+  team:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17.5 14.6c2.3.4 3.7 2 4 4.4"/></svg>',
+  help:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.9v.4"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg>',
+  dl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>',
+  ul:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></svg>',
+  map:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>',
+  shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
+  out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  finger:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.4 5.2A8.5 8.5 0 0 1 20.5 11.5v1.2"/><path d="M3.5 9.8a8.6 8.6 0 0 1 1.2-2.6"/><path d="M3.6 15.5V12a8.4 8.4 0 0 1 .2-1.8"/><path d="M7.5 19.5a10 10 0 0 0 1-4.5V12a3.5 3.5 0 0 1 7 0v1"/><path d="M12 12v3a13 13 0 0 1-1.6 6.2"/><path d="M15.5 16.5a17 17 0 0 1-1 4.5"/><path d="M6 12a6 6 0 0 1 12 0v2.5a20 20 0 0 1-.5 4.5"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M17 9l-6 6M11 9l6 6"/></svg>',
+  copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg>',
+  wa:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>',
+  crown:'<svg class="crown" viewBox="0 0 24 24" fill="currentColor" aria-label="Owner" role="img"><path d="M3 7.5l4.5 4 4.5-7 4.5 7 4.5-4-2 11H5z"/></svg>'
 };
+const LOGO='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4C20.4 4 11 13.2 11 24.6 11 40 32 60 32 60s21-20 21-35.4C53 13.2 43.6 4 32 4z" fill="#F6C21C"/><path d="M22 34c4-1 3-7 9-8s6-7 11-8" fill="none" stroke="#10211A" stroke-width="3.6" stroke-linecap="round"/><circle cx="42" cy="18" r="3.6" fill="#10211A"/><circle cx="22" cy="34" r="3" fill="#E2382D" stroke="#10211A" stroke-width="1.6"/></svg>';
+document.querySelectorAll('.logo').forEach(e=>e.innerHTML=LOGO);
 
 /* ---------- this phone's storage (IndexedDB) ---------- */
 const DB={db:null,
@@ -438,21 +657,24 @@ function fit(b){if(b.length>1)map.fitBounds(b,{padding:[40,40],maxZoom:18});else
 
 /* ---------- navigation ---------- */
 let cur={v:'home'};
-const titles={home:'LandTrail',rec:'New route',go:'Follow route',auth:'LandTrail'};
+const titles={home:'LandTrail',rec:'New route',go:'Follow route',auth:'LandTrail',pin:'Pinpoint where I am'};
 function nav(v,id){history.pushState({v,id},'');show(v,id)}
 function show(v,id){
   if(v==='plot'&&!find(id))v='home';
   if(v!=='plot')tapCorners=null;
-  cur={v,id};['auth','home','plot','rec','go'].forEach(n=>$('#v-'+n).hidden=n!==v);
+  if(cur.v==='pin'&&v!=='pin')ppEnd();
+  cur={v,id};['auth','home','plot','rec','go','pin'].forEach(n=>$('#v-'+n).hidden=n!==v);
   $('#back').hidden=v==='home'||v==='auth';
   [homeL,plotL,liveL].forEach(l=>map.removeLayer(l));
   if(v==='home')renderHome(true);
   else if(v==='plot')renderPlot(find(id));
   else if(v==='rec'){mount('#recMap');liveL.addTo(map);const p=rec.plotId&&find(rec.plotId);if(p){drawPlot(p,plotL);plotL.addTo(map)}}
   else if(v==='go')mount('#goMap');
-  $('#title').textContent=v==='plot'?find(id).name:titles[v];
+  else if(v==='pin')mount('#pinMap');
+  if(v==='home'||v==='auth')$('#title').innerHTML='Land<span class="tr">Trail</span>';else $('#title').textContent=v==='plot'?find(id).name:titles[v];
 }
 window.addEventListener('popstate',e=>{
+  if(padO){history.pushState(cur,'');if(padO.link&&padO.link.cancel)padO.link.fn();return}
   if(sheetOpen&&!dlg.dataset.lock){closeSheet();history.pushState(cur,'');return}
   if(rec.on){history.pushState(cur,'');stopFlow();return}
   if(gd.on){history.pushState(cur,'');exitGo();return}
@@ -493,40 +715,46 @@ $('#list').addEventListener('click',e=>{const c=e.target.closest('[data-open]');
 $('#v-home').addEventListener('click',async e=>{const a=e.target.closest('[data-act]')?.dataset.act;
   if(a==='new'){const n=await prompt2('Name this plot','','e.g. Nkwelle, 2 plots by the stream','Create plot');if(!n)return;const p=newPlot(n);await save(p);nav('plot',p.id)}
   if(a==='rec')startRec(null);
-  if(a==='pinpoint')pinpoint('Pinpoint where you are',pinSaveSheet)});
+  if(a==='pinpoint')pinpoint(null)});
 
 /* ---------- pinpoint: exact coordinates of where you stand ---------- */
 // Watches GPS for a few seconds and keeps the most accurate fix. 6 decimal places is about 10 cm,
 // so the numbers are as exact as the phone's GPS can give. Paste them into Google Maps to get back here.
 const llText=(la,lo)=>`${(+la).toFixed(6)}, ${(+lo).toFixed(6)}`;
-function pinpoint(title,onUse){
+const pp={best:null,stop:null,tok:0,locked:false,target:null,fx:null,first:true};
+function ppEnd(){pp.tok++;if(pp.stop){const st=pp.stop;pp.stop=null;try{st()}catch(e){}}}
+function pinpoint(targetId){
   if(!NATIVE&&!navigator.geolocation)return toast('No GPS access here');
   if(!NATIVE&&!window.isSecureContext)return toast('GPS needs LandTrail opened from an https address',5000);
-  let best=null,stop=null,done=false;
-  const halt=()=>{done=true;if(stop){const s=stop;stop=null;s()}};
-  openSheet(`<h3>${esc(title)}</h3><p id="ppMsg">Getting a GPS fix. Stand still, in open sky if you can.</p><div class="ppnum" id="ppNum">&ndash;</div><p class="ppacc" id="ppAcc"></p><div class="row"><button class="btn wide" id="ppNo">Cancel</button><button class="btn pri wide" id="ppOk" disabled>Use this spot</button></div>`,{onClose:halt});
-  const use=()=>{if(!best||done)return;halt();const fx={lat:+best.la.toFixed(6),lng:+best.lo.toFixed(6),acc:Math.max(1,Math.round(best.a))};closeSheet();onUse(fx)};
-  $('#ppNo').onclick=()=>closeSheet();$('#ppOk').onclick=use;
-  geoWatch(false,(la,lo,a)=>{if(done)return;showMe(la,lo,a);if(!best||a<best.a)best={la,lo,a};
-      const n=$('#ppNum'),ac=$('#ppAcc'),m=$('#ppMsg'),ok=$('#ppOk');if(!n)return;
-      n.textContent=llText(best.la,best.lo);ac.textContent=`Accurate to about ±${Math.round(best.a)} m`;
-      m.textContent=best.a<=10?'Good fix. Tap Use this spot, or wait a moment for a sharper one.':'Still sharpening. Wait a few seconds for a better fix.';ok.disabled=false;
-      if(best.a<=3)use()},
-    e=>{const m=$('#ppMsg');if(m)m.textContent=geoErr(e,1)}).then(s=>{if(done)s();else stop=s}).catch(e=>{const m=$('#ppMsg');if(m)m.textContent='GPS could not start: '+(e.message||e)})}
-function pinSaveSheet(fx){
-  const t=llText(fx.lat,fx.lng);
-  openSheet(`<h3>Your pinpoint</h3><div class="ppnum">${esc(t)}</div><p class="ppacc">Accurate to about ±${fx.acc} m. Paste these numbers into Google Maps to find this exact spot.</p>
-  <div class="row" style="margin-top:10px"><button class="btn wide" id="psCopy">Copy numbers</button><a class="btn wide" href="${gpin(fx.lat,fx.lng)}" target="_blank" rel="noopener">Open in Google Maps</a></div>
-  <label class="f" for="psPlot">Save it to</label><select id="psPlot"><option value="__new">A new place</option>${plots.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (moves its pin)</option>`).join('')}</select>
-  <div id="psNewW"><label class="f" for="psName">Name</label><input id="psName" placeholder="e.g. Gate of the Nkwelle land" autocomplete="off"></div>
-  <div class="row"><button class="btn wide" id="psNo">Don't save</button><button class="btn pri wide" id="psOk">Save pinpoint</button></div>`);
-  const tog=()=>{$('#psNewW').hidden=$('#psPlot').value!=='__new'};tog();$('#psPlot').onchange=tog;
-  $('#psCopy').onclick=()=>copyText(t,'Coordinates copied');
-  $('#psNo').onclick=()=>closeSheet();
-  $('#psOk').onclick=async()=>{const pid=$('#psPlot').value;
-    const p=pid==='__new'?newPlot($('#psName').value.trim()||'Pinpoint of '+new Date().toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):find(pid);
-    if(!p)return;if(pid!=='__new'&&p.lat!=null&&!await ask(`Move the pin of ${p.name} here?`,'Move pin',false,`Its old pin was ${llText(p.lat,p.lng)}.`)){pinSaveSheet(fx);return}
-    p.lat=fx.lat;p.lng=fx.lng;p.pinAcc=fx.acc;closeSheet();await save(p);nav('plot',p.id);toast('Pinpoint saved')}}
+  ppEnd();Object.assign(pp,{best:null,locked:false,target:targetId||null,fx:null,first:true});
+  nav('pin');ppRender();const t=pp.tok;
+  geoWatch(false,(la,lo,a)=>{if(t!==pp.tok||pp.locked)return;showMe(la,lo,a);
+      if(!pp.best||a<pp.best.a)pp.best={la,lo,a};
+      if(pp.first){pp.first=false;map.setView([la,lo],18)}else map.panTo([la,lo]);
+      ppRender();if(pp.best.a<=3)ppLock()},
+    e=>{if(t===pp.tok)$('#ppMsg').textContent=geoErr(e,1)}).then(st=>{if(t!==pp.tok)st();else pp.stop=st}).catch(e=>{if(t===pp.tok)$('#ppMsg').textContent='GPS could not start: '+(e.message||e)})}
+function ppRender(){const b=pp.best,has=!!b,lk=pp.locked,ac=has?Math.max(1,Math.round(b.a)):0;
+  const pill=$('#ppAcc');pill.textContent=has?`Accuracy: ±${ac} m`:'Getting a GPS fix…';pill.classList.toggle('ok',has&&b.a<=10);
+  $('#ppLat').textContent=has?b.la.toFixed(6):'–';$('#ppLng').textContent=has?b.lo.toFixed(6):'–';
+  $('#ppMsg').textContent=lk?'Spot locked. Copy the numbers, open them in Google Maps, or save them.':!has?'Stand still, in open sky if you can.':b.a<=10?'Good fix. Tap the green button, or wait a moment for a sharper one.':'Still sharpening. Wait a few seconds for a better fix.';
+  const u=$('#ppUse');u.disabled=!has||lk;u.classList.toggle('done',lk);$('#ppUseL').textContent=lk?`Spot locked (±${pp.fx.acc} m)`:has?`Use this spot (±${ac} m)`:'Use this spot';
+  document.querySelectorAll('#v-pin [data-pp]').forEach(x=>x.disabled=!lk);
+  const o=$('#ppOpen');o.classList.toggle('off',!lk);if(lk)o.href=gpin(pp.fx.lat,pp.fx.lng);else o.removeAttribute('href');
+  const tp=pp.target&&find(pp.target);$('#ppMoveL').textContent=tp?`Save as the pin of ${tp.name}`:'Move an existing pin'}
+function ppLock(){if(!pp.best||pp.locked)return;const b=pp.best;pp.locked=true;pp.fx={lat:+b.la.toFixed(6),lng:+b.lo.toFixed(6),acc:Math.max(1,Math.round(b.a))};ppEnd();ppRender()}
+function ppDone(id){if(pp.target===id)history.back();else{history.replaceState({v:'plot',id},'');show('plot',id)}}
+async function ppMove(p,fx){if(!p)return;if(p.lat!=null&&!await ask(`Move the pin of ${p.name} here?`,'Move pin',false,`Its old pin was ${llText(p.lat,p.lng)}.`))return;
+  const q=find(p.id)||p;q.lat=fx.lat;q.lng=fx.lng;q.pinAcc=fx.acc;await save(q);ppDone(q.id);toast(`Pin saved (±${fx.acc} m)`)}
+function ppPick(fx){if(!plots.length)return toast('No places yet. Tap Save as a new place.');
+  openSheet(`<h3>Move which pin?</h3><p>The pin of the place you pick moves to this spot.</p><div class="mlist">${[...plots].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<button class="mrow" data-pk="${esc(p.id)}">${IC.pin}<span>${esc(p.name)}</span></button>`).join('')}</div><div class="row"><button class="btn wide" id="pkX">Cancel</button></div>`);
+  $('#pkX').onclick=()=>closeSheet();
+  sb.querySelectorAll('[data-pk]').forEach(btn=>btn.onclick=()=>{const p=find(btn.dataset.pk);closeSheet();ppMove(p,fx)})}
+$('#ppUse').onclick=ppLock;
+$('#v-pin').addEventListener('click',async e=>{const a=e.target.closest('[data-pp]')?.dataset.pp;if(!a||!pp.locked)return;const fx=pp.fx;
+  if(a==='copy')copyText(llText(fx.lat,fx.lng),'Coordinates copied');
+  if(a==='new'){const n=await prompt2('Name this place','','e.g. Gate of the Nkwelle land','Save place');if(n===null)return;
+    const p=newPlot(n||'Pinpoint of '+new Date().toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}));p.lat=fx.lat;p.lng=fx.lng;p.pinAcc=fx.acc;await save(p);history.replaceState({v:'plot',id:p.id},'');show('plot',p.id);toast('Place saved')}
+  if(a==='move'){const tp=pp.target&&find(pp.target);if(tp)ppMove(tp,fx);else ppPick(fx)}});
 
 /* ---------- plot page ---------- */
 const DOCS=[['survey','Survey plan'],['receipt','Purchase receipt'],['deed','Deed of assignment'],['agreement','Family or community agreement'],['cofo','Certificate of Occupancy (C of O)'],['consent',"Governor's consent"]];
@@ -536,14 +764,14 @@ function renderPlot(p,keepMap){
   const v=$('#v-plot');const r0=p.routes.find(r=>r.points.length>1);const start=r0&&r0.points[0];
   lastJSON=JSON.stringify(p);
   const ar=p.corners.length>=3?areaLine(p.corners):null,tapping=tapCorners===p.id;
-  v.innerHTML=`<div class="mapslot" id="plotMap"></div><div class="pad">
+  const nT=(start?2:0)+(p.lat!=null?1:0);
+  v.innerHTML=`<div class="mapslot" id="plotMap"></div><div class="pad paper">
   <div class="tblock">
     <h2>${esc(p.name)}</h2>
-    ${p.lat!=null?`<div class="coord"><span>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.pinAcc?` (±${esc(p.pinAcc)} m)`:''}</span><button class="mini" data-act="copyLL">Copy</button><a class="mini" href="${gpin(p.lat,p.lng)}" target="_blank" rel="noopener">Open in Google Maps</a><a class="mini" href="${gdir(p.lat,p.lng)}" target="_blank" rel="noopener">Directions</a></div>`:`<p class="hint" style="margin-top:10px">No pin yet. Record a route to the land, or set the pin below.</p>`}
+    ${p.lat!=null?`<div class="coord"><span>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.pinAcc?` (±${esc(p.pinAcc)} m)`:''}</span><button class="mini" data-act="copyLL">Copy</button><a class="mini" href="${gpin(p.lat,p.lng)}" target="_blank" rel="noopener">Open in Google Maps</a></div>`:`<p class="hint" style="margin-top:10px">No pin yet. Record a route to the land, or set the pin below.</p>`}
     ${p.by?`<p class="byline">Last changed by ${esc(p.by)} on ${fDate(p.updated)}</p>`:''}
   </div>
-  <div class="go">${start?`<a class="btn pri" target="_blank" rel="noopener" href="${gdir(start[0],start[1])}">${IC.nav}Drive to start</a><button class="btn hv" data-act="follow" data-r="${esc(r0.id)}">${IC.trail}Follow route</button>`
-      :p.lat!=null?`<a class="btn pri" target="_blank" rel="noopener" href="${gdir(p.lat,p.lng)}">${IC.nav}Directions in Google Maps</a>`:''}</div>
+  <div class="go tiles ${nT===1?'n1':nT===2?'n2':''}">${start?`<a class="tile t-drive" target="_blank" rel="noopener" href="${gdir(start[0],start[1])}">${IC.nav}Drive to start</a><button class="tile t-gold" data-act="follow" data-r="${esc(r0.id)}">${IC.trail}Follow route</button>`:''}${p.lat!=null?`<a class="tile t-dark" target="_blank" rel="noopener" href="${gdir(p.lat,p.lng)}">${IC.pin}Directions in Maps</a>`:''}</div>
   <div class="tools">
     <button class="mini" data-act="rec">Record a route here</button>
     <button class="mini" data-act="share">Share directions</button>
@@ -633,11 +861,15 @@ function directionsText(p){const r0=p.routes.find(r=>r.points.length>1);const li
   if(p.lat!=null)lines.push('',`The land: ${gpin(p.lat,p.lng)}`);
   const c=p.contacts.filter(c=>c.phone);if(c.length){lines.push('','Who to call:');c.forEach(x=>lines.push(`${x.name||'Contact'}${x.role?' ('+x.role+')':''}: ${x.phone}`))}
   return lines.join('\n')}
-function shareSheet(p){const t=directionsText(p);
-  openSheet(`<h3>Share directions</h3><p>Send someone the way to ${esc(p.name)}: the start point, your numbered landmarks and who to call.</p><textarea rows="8" readonly style="margin-top:10px;font-size:14px">${esc(t)}</textarea><div class="row" id="shRow"><a class="btn pri wide" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn wide" id="shCopy">Copy text</button></div>`);
+function shareSheet(p){const t=directionsText(p),r0=p.routes.find(r=>r.points.length>1),li=[];
+  if(r0)li.push(`<li><span class="n">${IC.nav}</span><div>Start point<small>A Google Maps link to where the route begins</small></div></li>`,...r0.marks.map((m,i)=>`<li><span class="n">${i+1}</span><div>${esc(m.note||'Landmark')}<small>${fD(m.at||0)} from the start</small></div>${safeImg(m.th)?`<img src="${esc(m.th)}" alt="">`:''}</li>`),`<li><span class="n">${IC.land}</span><div>Arrive at ${esc(p.name)}<small>About ${fD(r0.dist||0)} from the start</small></div></li>`);
+  if(p.lat!=null)li.push(`<li><span class="n">${IC.pin}</span><div>The land<small>${llText(p.lat,p.lng)}</small></div></li>`);
+  p.contacts.filter(c=>c.phone).forEach(c=>li.push(`<li><span class="n">${IC.team}</span><div>Call ${esc(c.name||'Contact')}${c.role?' ('+esc(c.role)+')':''}<small>${esc(c.phone)}</small></div></li>`));
+  openSheet(`<h3>Share directions</h3><p>Send someone the way to ${esc(p.name)}. This is what they get:</p><ul class="shprev">${li.join('')}</ul>
+  <div class="stack" id="shRow"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${IC.wa}Send on WhatsApp</a><button class="btn" id="shCopy">${IC.copy}Copy text</button></div>`);
   $('#shCopy').onclick=()=>copyText(t,'Directions copied');
   const more=NATIVE?()=>plug('Share').share({title:p.name,text:t}):navigator.share?()=>navigator.share({title:p.name,text:t}):null;
-  if(more){const b=document.createElement('button');b.className='btn wide';b.textContent='Other apps';b.onclick=()=>more().catch(()=>{});$('#shRow').append(b)}}
+  if(more){const b=document.createElement('button');b.className='btn';b.innerHTML=IC.share+'More apps';b.onclick=()=>more().catch(()=>{});$('#shRow').append(b)}}
 
 let photoTarget=null;
 $('#photoIn').addEventListener('change',async e=>{const p=find(photoTarget);const fs=[...e.target.files];if(!p||!fs.length)return;toast(`Adding ${fs.length} photo${fs.length>1?'s':''}…`);let n=0;
@@ -659,7 +891,7 @@ function locSheet(p){openSheet(`<h3>${p.lat!=null?'Move the pin':'Set the pin'}<
   <div class="row"><button class="btn wide" id="lNo">Cancel</button><button class="btn wide" id="lOk">Save coordinates</button></div>`);
   $('#lNo').onclick=()=>closeSheet();
   $('#lOk').onclick=async()=>{const ll=parseLL($('#lTxt').value);if(!ll)return toast('Write it like 6.152341, 6.786512');[p.lat,p.lng]=ll;delete p.pinAcc;closeSheet();await save(p);renderPlot(p)};
-  $('#lGps').onclick=()=>pinpoint('Pin '+p.name+' where you are',async fx=>{const q=find(p.id)||p;q.lat=fx.lat;q.lng=fx.lng;q.pinAcc=fx.acc;await save(q);renderPlot(q);toast(`Pin saved (±${fx.acc} m)`)});
+  $('#lGps').onclick=()=>{closeSheet();pinpoint(p.id)};
   $('#lTap').onclick=()=>{closeSheet();tapCorners=null;$('#v-plot').scrollTo({top:0});toast('Tap the map where the land is',5000);map.once('click',async ev=>{p.lat=+ev.latlng.lat.toFixed(6);p.lng=+ev.latlng.lng.toFixed(6);delete p.pinAcc;await save(p);renderPlot(p,true);toast('Pin saved')})}}
 
 /* ---------- recording ---------- */
@@ -675,7 +907,7 @@ async function startRec(plotId,resume){
   Object.assign(rec,{on:true,paused:false,plotId,points:[],marks:[],dist:0,t0:Date.now(),pausedMs:0,pauseAt:0,lastSave:0},resume||{});
   liveL.clearLayers();const ll=rec.points.map(q=>[q[0],q[1]]);
   rec.shadow=L.polyline(ll,{color:'#10211A',weight:10,opacity:.45,interactive:false}).addTo(liveL);rec.line=L.polyline(ll,{color:'#FFC21A',weight:6,interactive:false}).addTo(liveL);rec.marks.forEach((m,i)=>markDot(m,i+1));
-  follow=true;$('#recdot').classList.add('on');$('#rPause').textContent='Pause';
+  follow=true;$('#recdot').classList.add('on');$('#rPauseL').textContent='Pause';
   nav('rec');if(rec.points.length)map.setView(rec.points.at(-1).slice(0,2),18);else if(lastFix)map.setView([lastFix.lat,lastFix.lng],18);
   rec.tick=setInterval(recTick,1000);recTick();awake(true);persistRec();
   try{rec.stopWatch=await geoWatch(true,onRecFix,e=>{$('#rMsg').textContent=geoErr(e,1);$('#rMsg').className='msg warn'})}catch(e){toast('GPS could not start: '+(e.message||e),6000)}}
@@ -726,7 +958,7 @@ async function finishRec(pid){endWatch();rec.on=false;awake(false);$('#recdot').
 $('#v-rec').addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;
   if(a==='mark')markSheet();
   if(a==='stop')stopFlow();
-  if(a==='pause'){if(!rec.paused){rec.paused=true;rec.pauseAt=Date.now();$('#rPause').textContent='Resume';$('#rMsg').textContent='Paused.'}else{rec.pausedMs+=Date.now()-rec.pauseAt;rec.paused=false;$('#rPause').textContent='Pause'}recTick()}});
+  if(a==='pause'){if(!rec.paused){rec.paused=true;rec.pauseAt=Date.now();$('#rPauseL').textContent='Resume';$('#rMsg').textContent='Paused.'}else{rec.pausedMs+=Date.now()-rec.pauseAt;rec.paused=false;$('#rPauseL').textContent='Pause'}recTick()}});
 
 /* ---------- follow a saved route ---------- */
 const gd={on:false,plotId:null,r:null,cum:[],stopWatch:null};
@@ -781,21 +1013,124 @@ async function restore(f){try{const d=JSON.parse(await f.text());const ps=Array.
     for(const im of imgs.filter(x=>x.plotId===p.id))if(safeImg(im.src))await store.putImg({id:im.id,plotId:p.id,src:im.src});
     await store.put(p);plots=plots.filter(x=>x.id!==p.id);plots.push(p);n++}
   toast(`Restored ${n} plot${n===1?'':'s'}`);show(cur.v,cur.id)}catch(x){toast('Restore failed: '+x.message,5000)}}
-async function menu(){let est='';try{const e=await navigator.storage.estimate();est=`${(e.usage/1048576).toFixed(1)} MB stored on this device.`}catch(x){}
-  const acct=store.mode==='cloud'?`<div class="menu-acct"><b>${esc(me.email)}</b><span class="hint" style="display:block;margin:2px 0 0">Plots sync to your team's Google cloud.</span></div><div class="row" style="margin-top:0"><button class="btn wide" id="mTeam">Team</button><button class="btn wide" id="mOut">Sign out</button></div>`
-    :CFG?`<div class="menu-acct"><b>On this device only</b><span class="hint" style="display:block;margin:2px 0 0">Sign in to share plots with your team and keep them safe if you lose your phone.</span></div><div class="row" style="margin-top:0"><button class="btn pri wide" id="mIn">Sign in with Google</button></div>`:'';
-  openSheet(`<h3>LandTrail</h3><p>${plots.length} plot${plots.length===1?'':'s'}. ${est}</p>${acct}
-  <div class="row"><button class="btn wide" id="mBk">Back up to a file</button><button class="btn wide" id="mRs">Restore from a file</button></div>
-  <div class="row" style="margin-top:8px"><button class="btn wide" id="mKml">All plots as KML</button><button class="btn wide" id="mHelp">How LandTrail works</button></div>
-  <div class="row" style="margin-top:8px"><a class="mini" href="https://pixel-pioneer1.github.io/landtrail/privacy.html" target="_blank" rel="noopener">Privacy policy</a>${store.mode==='cloud'?'<button class="mini" id="mDel">Delete my account</button>':''}</div>`);
+async function menu(){let est='';try{const e=await navigator.storage.estimate();est=`${(e.usage/1048576).toFixed(1)} MB stored on this phone`}catch(x){}
+  const acct=store.mode==='cloud'?`<div class="card"><span class="avatar">${esc((me.name||me.email||'?').trim()[0].toUpperCase())}</span><div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">${esc(me.name||me.email)}</b><span style="overflow-wrap:anywhere">${esc(me.email)}</span></div></div><div class="row" style="margin-top:0"><button class="btn wide" id="mTeam">${IC.team}Team</button><button class="btn wide red" id="mOut">${IC.out}Sign out</button></div>`
+    :CFG?`<div class="card"><span class="big">${IC.phone}</span><div><b>On this phone only</b><span>Sign in to share plots with your team and keep them safe if you lose your phone.</span></div></div><div class="row" style="margin-top:0"><button class="btn gold wide" id="mIn">${GLOGO}Sign in with Google</button></div>`:'';
+  openSheet(`<h3>Menu</h3><div class="card"><span class="big">${store.mode==='cloud'?IC.cloud:IC.land}</span><div><b>${plots.length} plot${plots.length===1?'':'s'}</b><span>${store.mode==='cloud'?'Synced to your team\'s Google cloud':esc(est||'Saved on this phone')}</span></div></div>${acct}
+  <div class="mlist">
+   <button class="mrow" id="mSet">${IC.gear}Settings</button>
+   <button class="mrow" id="mBk">${IC.dl}Back up to a file</button>
+   <button class="mrow" id="mRs">${IC.ul}Restore from a file</button>
+   <button class="mrow" id="mKml">${IC.map}All plots as KML</button>
+   <button class="mrow" id="mHelp">${IC.help}How LandTrail works</button>
+   <a class="mrow" href="https://pixel-pioneer1.github.io/landtrail/privacy.html" target="_blank" rel="noopener">${IC.shield}Privacy policy</a>
+   ${store.mode==='cloud'?`<button class="mrow red" id="mDel">${IC.trash}Delete my account</button>`:''}
+  </div>`);
   if($('#mDel'))$('#mDel').onclick=deleteAccount;
   if($('#mTeam'))$('#mTeam').onclick=teamSheet;
   if($('#mOut'))$('#mOut').onclick=signOutAll;
   if($('#mIn'))$('#mIn').onclick=async()=>{closeSheet();await DB.kvDel('localOnly');store.stop();authView('loading');try{const u=await initCloud();if(u)await enterCloud(u);else authView('signin')}catch(e){authView('signin')}};
+  $('#mSet').onclick=settingsSheet;
   $('#mBk').onclick=()=>{closeSheet();backup()};
   $('#mRs').onclick=()=>{closeSheet();$('#restoreIn').value='';$('#restoreIn').click()};
   $('#mKml').onclick=()=>{closeSheet();giveFile(`landtrail-all-${stamp()}.kml`,kml(plots),'application/vnd.google-earth.kml+xml')};
   $('#mHelp').onclick=help}
+
+/* ---------- settings: look, text, font, icon size, app lock ---------- */
+let prefs={theme:'dark',fs:1,is:1,font:'archivo'};try{Object.assign(prefs,JSON.parse(localStorage.getItem('lt-prefs')||'{}')||{})}catch(e){}
+function applyPrefs(){const r=document.documentElement,F=window.LT_FONTS||{};r.style.setProperty('--fs',prefs.fs);r.style.setProperty('--is',prefs.is);r.style.setProperty('--font',F[prefs.font]||F.archivo||'system-ui,sans-serif');
+  if(prefs.theme==='system')delete r.dataset.theme;else r.dataset.theme=prefs.theme==='light'?'light':'dark';
+  try{localStorage.setItem('lt-prefs',JSON.stringify(prefs))}catch(e){}if(map)setTimeout(()=>map.invalidateSize(),80)}
+const seg=(k,opts,val,style)=>`<div class="seg" data-k="${k}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(val)===String(v)}"${style?` style="font-family:${esc(style(v))}"`:''}>${l}</button>`).join('')}</div>`;
+async function settingsSheet(){const L=NATIVE?lockGet():null,bio=NATIVE?await bioAvail():false,F=window.LT_FONTS||{};
+  const lockSec=!NATIVE?'':!L?`<div class="setsec"><h4>App lock</h4><p class="hint">Ask for a PIN${bio?' or your fingerprint':''} each time LandTrail opens.</p><div class="row" style="margin-top:8px"><button class="btn pri wide" id="lkOn">${IC.lock}Turn on PIN lock</button></div></div>`
+    :`<div class="setsec"><h4>App lock</h4><p class="hint">On. LandTrail asks for your PIN${L.bio?' or fingerprint':''}.</p>
+     ${bio?`<h4 style="margin-top:12px">Unlock with fingerprint</h4>${seg('bio',[['1','On'],['0','Off']],L.bio?'1':'0')}`:''}
+     <h4 style="margin-top:12px">Lock again after leaving the app</h4>${seg('after',[['0','Right away'],['60000','1 minute'],['300000','5 minutes']],L.after??60000)}
+     <div class="row"><button class="btn wide" id="lkChange">Change PIN</button><button class="btn wide red" id="lkOff">Turn off lock</button></div></div>`;
+  openSheet(`<h3>Settings</h3>
+  <div class="setsec"><h4>Look</h4>${seg('theme',[['dark','Dark'],['light','Light'],['system','Phone setting']],prefs.theme)}</div>
+  <div class="setsec"><h4>Text size</h4>${seg('fs',[[0.9,'Small'],[1,'Normal'],[1.15,'Large'],[1.3,'Largest']],prefs.fs)}</div>
+  <div class="setsec"><h4>Font</h4>${seg('font',[['archivo','LandTrail'],['phone','Phone'],['serif','Serif'],['mono','Mono']],prefs.font,v=>F[v]||'')}</div>
+  <div class="setsec"><h4>Icon and button size</h4>${seg('is',[[0.8,'Smaller'],[1,'Normal'],[1.25,'Bigger']],prefs.is)}</div>
+  <div class="preview">${IC.pin}<div><b>Nkwelle land</b><span class="hint" style="display:block;margin:0">This is how text and icons look.</span></div></div>
+  ${lockSec}
+  <div class="row"><button class="btn wide" id="stReset">Reset look</button><button class="btn pri wide" id="stX">Done</button></div>`);
+  sb.querySelectorAll('.seg button').forEach(b=>b.onclick=async()=>{const k=b.parentNode.dataset.k,v=b.dataset.v;
+    if(k==='bio'||k==='after'){const M=lockGet();if(!M)return;if(k==='bio'){if(v==='1'&&!(await bioCheck()))return toast('Fingerprint not confirmed. Try again.');M.bio=v==='1'}else M.after=+v;lockSave(M);settingsSheet();return}
+    prefs[k]=k==='fs'||k==='is'?+v:v;applyPrefs();b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  $('#stX').onclick=()=>closeSheet();
+  $('#stReset').onclick=()=>{prefs={theme:'dark',fs:1,is:1,font:'archivo'};applyPrefs();settingsSheet()};
+  if($('#lkOn'))$('#lkOn').onclick=()=>lockSetup(60000);
+  if($('#lkOff'))$('#lkOff').onclick=()=>lockVerify('Enter your PIN to turn off the lock',()=>{lockClear();toast('App lock is off');settingsSheet()});
+  if($('#lkChange'))$('#lkChange').onclick=()=>lockVerify('Enter your current PIN',()=>lockSetup(L.after??60000))}
+
+/* App lock: Android app only. The PIN is never stored, only a salted PBKDF2 hash of it, on this phone. */
+const lockGet=()=>{try{const L=JSON.parse(localStorage.getItem('lt-lock')||'null');return L&&L.hash?L:null}catch(e){return null}};
+const lockSave=L=>localStorage.setItem('lt-lock',JSON.stringify(L));
+const lockClear=()=>localStorage.removeItem('lt-lock');
+const BIO=NATIVE?plug('NativeBiometric'):null;
+let bioActive=false;
+async function bioAvail(){if(!BIO)return false;try{const r=await BIO.isAvailable();return!!(r&&r.isAvailable)}catch(e){return false}}
+async function bioCheck(){if(!BIO)return false;bioActive=true;try{await BIO.verifyIdentity({title:'Unlock LandTrail',subtitle:'',description:'Touch the fingerprint sensor',negativeButtonText:'Use PIN',maxAttempts:5});return true}catch(e){return false}finally{setTimeout(()=>bioActive=false,1500)}}
+async function pinHash(pin,salt){const te=new TextEncoder(),k=await crypto.subtle.importKey('raw',te.encode(pin),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode(salt),iterations:150000,hash:'SHA-256'},k,256);return btoa(String.fromCharCode(...new Uint8Array(bits)))}
+let padO=null,padV='',tries=0,coolUntil=0,hiddenAt=0,sheetHeld=null;
+function padOpen(o){padO=o;padV='';$('#lkT').textContent=o.title;$('#lkMsg').textContent=o.msg||'';
+  $('#lkPad').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-k="${n}">${n}</button>`).join('')
+    +(o.left==='bio'?`<button type="button" data-k="bio" aria-label="Use fingerprint">${IC.finger}</button>`:o.left==='ok'?`<button type="button" data-k="ok" class="okk">OK</button>`:'<button type="button" class="ghost" hidden></button>')
+    +`<button type="button" data-k="0">0</button><button type="button" data-k="del" class="ghost" aria-label="Delete">${IC.back}</button>`;
+  const fl=$('#lkForgot');fl.hidden=!o.link;if(o.link)fl.textContent=o.link.label;
+  $('#lock').hidden=false;document.documentElement.classList.add('locked');padDots()}
+function padDots(){if(!padO)return;const n=padO.len||Math.max(4,padV.length);$('#lkDots').innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<padV.length?'on':''}"></i>`).join('')}
+function padClose(){padO=null;padV='';$('#lock').hidden=true;document.documentElement.classList.remove('locked')}
+function padKey(k){const o=padO;if(!o||o.busy)return;
+  if(k==='del'){padV=padV.slice(0,-1);padDots();return}
+  if(k==='bio'){if(o.onBio)o.onBio();return}
+  if(k==='ok'){if(o.left!=='ok')return;if(padV.length>=4)padSubmit();else $('#lkMsg').textContent='Use 4 to 6 digits.';return}
+  const max=o.len||6;if(padV.length>=max)return;padV+=k;padDots();if(padV.length===max)padSubmit()}
+async function padSubmit(){const o=padO;o.busy=true;let r;try{r=await o.onPin(padV)}catch(e){r='Something went wrong. Try again.'}
+  if(padO!==o||r===true)return;o.busy=false;padV='';padDots();$('#lkMsg').textContent=r||'';const d=$('#lkDots');d.classList.remove('bad');void d.offsetWidth;d.classList.add('bad')}
+$('#lkPad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)padKey(b.dataset.k)});
+document.addEventListener('keydown',e=>{if(!padO||sheetOpen)return;if(/^\d$/.test(e.key))padKey(e.key);else if(e.key==='Backspace')padKey('del');else if(e.key==='Enter')padKey('ok')});
+$('#lkForgot').onclick=()=>{if(padO&&padO.link)padO.link.fn()};
+async function pinTry(L,v){if(Date.now()<coolUntil)return`Too many tries. Wait ${Math.ceil((coolUntil-Date.now())/1000)} seconds.`;
+  if(await pinHash(v,L.salt)===L.hash){tries=0;return true}
+  tries++;if(tries>=5){tries=0;coolUntil=Date.now()+30000;return'Too many tries. Wait 30 seconds.'}const n=5-tries;return`Wrong PIN. ${n} tr${n===1?'y':'ies'} left.`}
+function lockShow(){const L=lockGet();if(!NATIVE||!L||padO)return;
+  if(dlg.open){sheetHeld=onSheetClose;onSheetClose=null;dlg.close()}else sheetHeld=undefined;
+  padOpen({title:'Enter your PIN',len:L.len,left:L.bio?'bio':null,link:{label:'Forgot PIN?',fn:forgotPin},
+    onPin:async v=>{const r=await pinTry(L,v);if(r===true){unlockDone();return true}return r},onBio:bioUnlock});
+  if(L.bio)setTimeout(bioUnlock,400)}
+async function bioUnlock(){const o=padO;if(!o||o.bioBusy)return;o.bioBusy=true;const ok=await bioCheck();if(padO!==o)return;o.bioBusy=false;if(ok)unlockDone()}
+function unlockDone(){padClose();if(sheetHeld!==undefined){onSheetClose=sheetHeld;sheetHeld=undefined;if(sb.innerHTML){dlg.showModal();sheetOpen=true}}}
+function lockSetup(after){closeSheet();const cancel={label:'Cancel',cancel:true,fn:()=>{padClose();settingsSheet()}};
+  padOpen({title:'Choose a PIN',msg:'Use 4 to 6 digits, then tap OK.',left:'ok',link:cancel,onPin:async v=>{
+    padOpen({title:'Enter the same PIN again',len:v.length,link:cancel,onPin:async w=>{
+      if(w!==v)return'That PIN is different. Try again.';
+      const salt=uid()+uid()+uid(),L={hash:await pinHash(v,salt),salt,len:v.length,bio:false,after};padClose();
+      if(await bioAvail())L.bio=await ask('Also unlock with your fingerprint?','Use fingerprint',false,'You can still use your PIN any time.');
+      lockSave(L);toast('App lock is on');settingsSheet();return true}});return true}})}
+function lockVerify(title,then){const L=lockGet();if(!L)return;closeSheet();
+  padOpen({title,len:L.len,left:L.bio?'bio':null,link:{label:'Cancel',cancel:true,fn:()=>{padClose();settingsSheet()}},
+    onPin:async v=>{const r=await pinTry(L,v);if(r===true){padClose();then();return true}return r},
+    onBio:async()=>{const o=padO;if(await bioCheck()&&padO===o){padClose();then()}}})}
+async function forgotPin(){
+  if(!booted)return toast('LandTrail is still starting. Try again in a moment.');
+  sheetHeld=undefined;
+  if(store.mode==='cloud'&&me&&fb&&auth&&auth.currentUser){
+    if(!(await ask('Forgot your PIN?','Sign in with Google',false,`Sign in again with ${me.email} to turn the lock off. Your plots stay as they are.`)))return;
+    try{const r=await plug('FirebaseAuthentication').signInWithGoogle({skipNativeAuth:true});const tok=r&&r.credential&&r.credential.idToken;if(!tok)throw new Error('Google did not return a sign-in token');
+      await fb.reauthenticateWithCredential(auth.currentUser,fb.GoogleAuthProvider.credential(tok));
+      lockClear();unlockDone();toast('The lock is off. You can set a new PIN in Settings.',6000)}
+    catch(e){const c=String(e.code||e.message||e);if(/mismatch/.test(c))toast(`That is a different Google account. Use ${me.email}.`,6000);else if(!/cancel/i.test(c))toast('Could not check your account: '+c,6000)}
+    return}
+  openSheet(`<h3>Forgot your PIN?</h3><p>LandTrail keeps the PIN only on this phone, so it can't be reset from here.</p><p>To remove it, clear LandTrail's storage in your phone settings (Settings, Apps, LandTrail, Storage). That also deletes any plots saved only on this phone. If you sign in with Google, your team's plots come back when you sign in again.</p><div class="row"><button class="btn pri wide" id="fgX">OK</button></div>`);
+  $('#fgX').onclick=()=>closeSheet()}
+document.addEventListener('visibilitychange',()=>{if(!NATIVE)return;const L=lockGet();if(!L)return;
+  if(document.visibilityState==='hidden'){hiddenAt=padO||bioActive?0:Date.now();return}
+  if(hiddenAt&&!padO&&Date.now()-hiddenAt>=(L.after??60000))lockShow();hiddenAt=0});
+
 function help(){openSheet(`<div class="help"><h3>How LandTrail works</h3><ol>
   <li><b>Record a route</b> from the last place Google Maps can take you, like a junction or a known building, to the land. Add a landmark at every turn and take a photo.</li>
   <li>${NATIVE?'In this Android app, recording keeps going with the screen off or while you use other apps. A notification shows while it records. Tap Stop in LandTrail to end it.':'In the browser, keep the screen on and LandTrail open while recording. The Android app can record with the screen off.'}</li>
@@ -817,7 +1152,7 @@ function authView(kind){
     signin:`<h2>Find your land again.</h2><p>Record the way to every plot, with landmarks, photos and the people who know it. Sign in with Google so your team sees the same plots, and nothing is lost with a phone.</p><button class="btn gbtn" id="auIn">${GLOGO} Sign in with Google</button>${local}`,
     notmember:`<h2>Not on the team yet.</h2><p>You are signed in as <b>${esc(me&&me.email)}</b>. Ask the team owner to add this email in LandTrail, under the menu, then Team. Then tap Try again.</p><button class="btn gbtn" id="auRetry">Try again</button><button class="btn ghost" id="auOut">Use a different Google account</button>${local}`,
     offline:`<h2>No connection.</h2><p>Connect to the internet once to sign in. After that LandTrail works offline and syncs when you are back online.</p><button class="btn gbtn" id="auRetry">Try again</button>${local}`}[kind];
-  box.innerHTML=`${ART}${txt}`;show('auth');
+  box.innerHTML=`<div class="brand"><span class="logo">${LOGO}</span><b>Land<span>Trail</span></b></div>${txt}`;show('auth');
   if($('#auIn'))$('#auIn').onclick=signIn;
   if($('#auRetry'))$('#auRetry').onclick=async()=>{authView('loading');try{if(auth&&auth.currentUser)await enterCloud(auth.currentUser);else authView('signin')}catch(e){authView('offline')}};
   if($('#auOut'))$('#auOut').onclick=async()=>{try{if(NATIVE)await plug('FirebaseAuthentication').signOut()}catch(e){}await fb.signOut(auth);me=null;authView('signin')};
@@ -851,8 +1186,8 @@ async function maybeUpload(){const local=await DB.all();if(!local.length||await 
 async function teamSheet(){
   if(!team){try{const s=await fb.getDoc(fb.doc(db,'config','team'));team=s.data()}catch(e){return toast('Connect to the internet to see the team')}}
   const own=team.owner===me.email;
-  openSheet(`<h3>Team</h3><p>Everyone here sees and edits every plot. They sign in with the Gmail listed.</p>${team.emails.map(e=>`<div class="person"><div><b>${esc(e)}</b>${e===team.owner?'<span class="role">Owner</span>':''}</div>${own&&e!==team.owner?`<button class="mini" data-rm="${esc(e)}">Remove</button>`:'<span></span>'}</div>`).join('')}
-  ${own?`<label class="f" for="tE">Add someone's Gmail</label><input id="tE" type="email" placeholder="name@gmail.com" autocapitalize="off" autocomplete="off"><div class="row"><button class="btn pri wide" id="tAdd">Add to the team</button></div>`:'<p>Only the owner can add or remove people.</p>'}
+  openSheet(`<h3>Team</h3><p>Everyone here sees and edits every plot. They sign in with the Gmail listed.</p>${team.emails.map(e=>`<div class="member"><span class="avatar">${esc(e[0].toUpperCase())}</span><b>${esc(e)}</b>${e===team.owner?IC.crown:own?`<button class="mini" data-rm="${esc(e)}">Remove</button>`:''}</div>`).join('')}
+  ${own?`<label class="f" for="tE">Add someone's Gmail</label><input id="tE" type="email" placeholder="name@gmail.com" autocapitalize="off" autocomplete="off"><div class="row"><button class="btn pri wide" id="tAdd">${IC.team}Add member</button></div>`:'<p>Only the owner can add or remove people.</p>'}
   <div class="row" style="margin-top:8px"><button class="btn wide" id="tX">Close</button></div>`);
   $('#tX').onclick=()=>closeSheet();
   const upd=list=>{const t={owner:team.owner,emails:list};toast('Saving…');fb.setDoc(fb.doc(db,'config','team'),t).then(()=>{team=t;toast('Team updated');if(sheetOpen)teamSheet()}).catch(e=>toast('Could not update the team: '+(e.code||e.message),6000))};
@@ -888,6 +1223,7 @@ async function resumeCheck(){if(resumeChecked||rec.on)return;resumeChecked=true;
 
 /* ---------- start ---------- */
 (async()=>{
+  if(NATIVE&&lockGet())lockShow();else document.documentElement.classList.remove('locked');
   initMap();
   try{await DB.open();await migrateV1()}catch(e){toast('Storage is unavailable here: '+e.message,6000)}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
